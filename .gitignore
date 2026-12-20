@@ -11,7 +11,10 @@
 !/docs/
 /docs/*
 !/docs/browse.png
-!/docs/filters.png
+!/docs/viewer.png
+!/docs/compare.png
+!/docs/for-you.png
+!/docs/color-search.png
 !/docs/preview.png
 !/docs/reverse.png
 !/docs/sources.png
