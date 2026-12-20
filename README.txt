@@ -1,6 +1,19 @@
-FRAMEBIRD 0.16.0  |  Windows x64
+FRAMEBIRD 0.16.1  |  Windows x64
 
 Extract the ZIP and run Framebird.exe. No installer is required.
+
+COMBINE SEARCH TAGS
+
+Type landscape, press Space, type sky and press Enter. Each completed tag
+becomes a bubble. Tab accepts a suggestion. Click a bubble to switch between
+including and excluding it. Click x to remove it or press Backspace in an
+empty field to remove the last tag. Press Enter or Search to apply changes.
+Ctrl+L selects the entire query for replacement or editing. Use underscores
+inside a tag, as in blue_sky. Each site applies its own query rules and limits.
+
+In a preview, Shift-click a tag to combine it with your current search.
+Right-click a tag for Add to search or Exclude from search. A normal click
+starts a search for just that tag.
 
 DISCOVERY AND VIEWER
 

@@ -102,6 +102,12 @@ Right-click a result and choose **Open viewer**. Scroll to zoom around the point
 
 Right-click another filmstrip thumbnail to compare it with the current image. Here, [Konachan #379126](https://konachan.net/post/show/379126) is on the left and [Safebooru #4014512](https://safebooru.org/index.php?page=post&s=view&id=4014512) is on the right. Choose **Wipe** to drag a divider across two versions of the same artwork.
 
+### Combine tags in 0.16.1
+
+Type `landscape sky -rain` and press **Enter**. Space separates tags and **Tab** accepts a suggestion. Click a tag bubble to switch between including and excluding it, or click **×** to remove it. Press **Enter** to apply your changes.
+
+In a preview, **Shift-click** a tag to add it to your current search. Right-click for exclusion options. Each board applies its own tag limits.
+
 ### From a broad search to a shortlist
 
 The **search field** sends tags to enabled sources. The **Filters** panel narrows the returned posts locally. This makes it possible to apply the same size and format rules across sites with different search syntax.
@@ -225,7 +231,7 @@ cargo build --release --locked
 .\target\release\framebird.exe
 ```
 
-To create the portable build, run `.\scripts\package.ps1`. The [packaging script](scripts/package.ps1) checks formatting, runs Clippy and tests, then writes `dist\Framebird-0.16.0-Windows-x64.zip`.
+To create the portable build, run `.\scripts\package.ps1`. The [packaging script](scripts/package.ps1) checks formatting, runs Clippy and tests, then writes `dist\Framebird-0.16.1-Windows-x64.zip`.
 
 ### Command line
 
