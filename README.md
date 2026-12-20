@@ -4,59 +4,45 @@
 
 # Framebird
 
-**Find the artwork you remember. Build a reference board. Keep the best copy.**
+**Search multiple imageboards and boorus at once.**
 
-Framebird is a native Windows image browser for artists, wallpaper hunters and collectors. Search across image boards, trace a screenshot back to its source and save files into folders you choose.
+Choose your boards, type a tag once and browse one continuous grid. Each result shows where it came from. When boards share the same file hash, Framebird groups the copies and keeps links to the original posts.
 
-Windows x64 &nbsp; · &nbsp; Rust + egui &nbsp; · &nbsp; 60 catalog entries &nbsp; · &nbsp; Apache 2.0
+Windows x64 &nbsp; · &nbsp; Native Rust app &nbsp; · &nbsp; 60 catalog entries &nbsp; · &nbsp; Apache 2.0
 
-[Windows releases](https://github.com/CyberIceBreaker/Framebird/releases) · [Quick start](#quick-start) · [Performance](#performance) · [Visual tour](#visual-tour) · [Reverse search](#reverse-search) · [Sources](#sources) · [Build](#build-on-windows) · [Full guide](README.txt)
+[Windows releases](https://github.com/CyberIceBreaker/Framebird/releases) · [Quick start](#quick-start) · [Visual tour](#visual-tour) · [Sources](#sources) · [Performance](#performance) · [Full guide](README.txt)
 
 </div>
 
-![Framebird browsing 15 landscape results from Safebooru with the Safe rating selected](docs/browse.png)
+![Framebird showing Safe results from Safebooru and Konachan together, with both boards selected](docs/browse.png)
+
+**One search, two boorus, 24 results.** We searched Safebooru and Konachan for `landscape no_humans sky` with **Safe** selected. Each board loads independently, so you can browse the first results while other boards respond.
 
 <details>
 <summary>Artwork credits and original posts</summary>
 
-Safebooru results for `landscape no_humans sky`, filtered to **Safe**. The links below follow the grid from left to right. Each post includes the available artist tags and source details.
+The screenshots use the same set of Safe-rated results. Open a post for its tags and artist credits where available.
 
-Row 1 · [1](https://safebooru.org/index.php?page=post&s=view&id=4197536) · [2](https://safebooru.org/index.php?page=post&s=view&id=4195899) · [3](https://safebooru.org/index.php?page=post&s=view&id=4017092) · [4](https://safebooru.org/index.php?page=post&s=view&id=4014512) · [5](https://safebooru.org/index.php?page=post&s=view&id=4010322)
+**Safebooru** · [4017092](https://safebooru.org/index.php?page=post&s=view&id=4017092) · [3955161](https://safebooru.org/index.php?page=post&s=view&id=3955161) · [3962603](https://safebooru.org/index.php?page=post&s=view&id=3962603) · [4014512](https://safebooru.org/index.php?page=post&s=view&id=4014512) · [4195899](https://safebooru.org/index.php?page=post&s=view&id=4195899) · [3992732](https://safebooru.org/index.php?page=post&s=view&id=3992732) · [4197536](https://safebooru.org/index.php?page=post&s=view&id=4197536) · [3998228](https://safebooru.org/index.php?page=post&s=view&id=3998228) · [4004478](https://safebooru.org/index.php?page=post&s=view&id=4004478) · [3992619](https://safebooru.org/index.php?page=post&s=view&id=3992619) · [3964690](https://safebooru.org/index.php?page=post&s=view&id=3964690) · [4008459](https://safebooru.org/index.php?page=post&s=view&id=4008459) · [3987458](https://safebooru.org/index.php?page=post&s=view&id=3987458) · [3955730](https://safebooru.org/index.php?page=post&s=view&id=3955730) · [4010322](https://safebooru.org/index.php?page=post&s=view&id=4010322)
 
-Row 2 · [6](https://safebooru.org/index.php?page=post&s=view&id=4008459) · [7](https://safebooru.org/index.php?page=post&s=view&id=4004478) · [8](https://safebooru.org/index.php?page=post&s=view&id=3998228) · [9](https://safebooru.org/index.php?page=post&s=view&id=3992732) · [10](https://safebooru.org/index.php?page=post&s=view&id=3992619)
-
-Row 3 · [11](https://safebooru.org/index.php?page=post&s=view&id=3987458) · [12](https://safebooru.org/index.php?page=post&s=view&id=3964690) · [13](https://safebooru.org/index.php?page=post&s=view&id=3962603) · [14](https://safebooru.org/index.php?page=post&s=view&id=3955730) · [15](https://safebooru.org/index.php?page=post&s=view&id=3955161)
+**Konachan** · [379126](https://konachan.net/post/show/379126) · [390020](https://konachan.net/post/show/390020) · [372581](https://konachan.net/post/show/372581) · [372583](https://konachan.net/post/show/372583) · [372582](https://konachan.net/post/show/372582) · [393103](https://konachan.net/post/show/393103) · [399936](https://konachan.net/post/show/399936) · [396601](https://konachan.net/post/show/396601) · [372478](https://konachan.net/post/show/372478)
 
 </details>
 
-**Appearance** · Harbor is the default. Choose Obsidian or Light in **Settings → Appearance** or **View → Theme**.
+## Why use Framebird?
 
-## What can you do with Framebird?
-
-| If you’re looking for… | Try this |
-| --- | --- |
-| **References for a painting** | Pick a color from a preview, find images with a similar palette and drag your favorites onto a board. Keep a reference window above your drawing app. |
-| **A wallpaper that fits** | Set minimum dimensions, exclude unwanted tags and shuffle the page. Compare two crops with a draggable divider before saving. |
-| **The source of a screenshot** | Copy it and press **Ctrl+Shift+B**. Choose a reverse search provider, compare matches and open the original post when available. |
-| **New work from artists you follow** | Group searches in **Favorites** and turn on **Watch**. Framebird checks for changes while you work. |
-| **An organized collection** | Group identical files by hash, skip saved posts and queue downloads into artist or source folders. Files are saved without re-encoding. |
-
-## Explore Framebird 0.16.0
-
-**Start with a color, a tag or an interest.** Search results shuffle within each page by default. Autocomplete learns from tags you see together and suggests spelling corrections. Click a palette swatch to match colors locally, or right-click to copy its hex code. The AI filter uses provider tags, so untagged AI artwork can still appear.
-
-**Make discovery personal.** Add interests in **For You** or like images in the preview. Framebird ranks matches locally. Choose **Load picks** to search up to three recommended topics on enabled sources. You can review and clear likes in the same panel.
-
-**Inspect the details.** Right-click a result and choose **Open viewer**. Scroll to zoom around the pointer, use the filmstrip to switch images, or right-click a thumbnail to compare it with the current image. Press **F11** for fullscreen. The viewer also supports slideshows, rotation, flipping, a pixel color picker and frame controls for supported GIF and WebP animations.
-
-**Pick up where you left off.** In Favorites, **Watch** samples up to 25 results per enabled source every 30 minutes while the app is open. The first check sets a baseline. Open the favorite to review changes, or use **Unviewed only** to skip posts you’ve already marked.
+- **Search across boards.** Combine sources such as Safebooru, Konachan, Danbooru, Gelbooru and Yande.re. Start typing a tag for suggestions, exclude unwanted terms, or filter by rating, resolution, format and color. Availability and rating labels vary by site.
+- **Catch up on favorite tags.** Group saved searches, hide posts you’ve marked as viewed and enable **Watch** to check for changes while the app is open. After the first check, Framebird compares up to 25 results per enabled source every 30 minutes.
+- **Find the source of an image.** Press **Ctrl+Shift+B** to start from your clipboard. Pick a reverse search provider and open the matches in a separate tab.
+- **Keep a collection organized.** Skip saved posts, compare copies and queue downloads into folders by artist, source or search. Framebird saves the file supplied by the source without re-encoding it.
+- **Build references for your next drawing.** Collect images on a movable board or keep a reference window above your canvas. Wallpaper hunters can compare crops and check dimensions before downloading.
 
 ## Quick start
 
 Find the Windows x64 ZIP on the [Releases page](https://github.com/CyberIceBreaker/Framebird/releases). Extract the complete archive and run **Framebird.exe**. The portable build is unsigned. Starting from the repository? [Build on Windows](#build-on-windows).
 
-1. **Choose a source.** Safebooru starts enabled. Use the sidebar to add more sites.
-2. **Try a search.** Press **Ctrl+L**, type `landscape sky`, and press **Enter**. Leave the field blank for the latest posts on sources that support it.
+1. **Choose your boards.** Safebooru starts enabled. Check Konachan in the sidebar and choose **Safe** in the rating menu to try the two-board example above.
+2. **Try a search.** Press **Ctrl+L**, type `landscape no_humans sky`, and press **Enter**. Leave the field blank for the latest posts on sources that support it.
 3. **Compare images.** Hover to zoom, right-click to preview, then use **←** and **→** to move between results.
 4. **Save your picks.** Click tiles to select them, choose **Download selected**, and monitor the queue in **Downloads**.
 
@@ -65,48 +51,52 @@ Find the Windows x64 ZIP on the [Releases page](https://github.com/CyberIceBreak
 
 ## Visual tour
 
+### Find more of what you like
+
+![For You ranking landscape results from two boards by interests including clouds, mountains and sunsets](docs/for-you.png)
+
+**For You** ranks matches locally using your interests, favorite searches and likes. In this example, adding `clouds`, `mountain` and `sunset` brings those scenes to the front. Choose **Load picks** to search up to three suggested topics on enabled sites.
+
+### Search by color across boards
+
+![Blue color filter narrowing the same 24 Safe results to 10 on Safebooru and Konachan](docs/color-search.png)
+
+**24 results → 10 blue matches.** Choose a color in **Filters** and adjust tolerance to include more shades. Framebird samples thumbnail palettes locally. The AI filter uses provider tags, so untagged AI artwork can still appear.
+
 <table>
 <tr>
 <td width="50%" valign="top">
 
-**Narrow the results**
+**Start from a palette**
 
-<a href="docs/filters.png"><img src="docs/filters.png" alt="Safe landscape results with rain excluded and a minimum width of 1200 pixels"></a>
+[![Preview of a meadow with six color swatches, tags and a link to the source](docs/preview.png)](docs/preview.png)
 
-Combine tags, dimensions, file type, and saved history. Compatible sites also receive your rating choice.
+Click a swatch to search for that color. Right-click to copy the hex code, or select a tag to start a new search.
 
 </td>
 <td width="50%" valign="top">
 
-**Inspect a result**
+**Start from an image**
 
-<a href="docs/preview.png"><img src="docs/preview.png" alt="A mountain city by Alayna Danner with clickable tags and download controls"></a>
+[![Reverse search provider picker opened from a Safe Safebooru landscape](docs/reverse.png)](docs/reverse.png)
 
-Search a tag from the preview, copy the tag list, or use the image as the starting point for another search.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-**Manage sources**
-
-<a href="docs/sources.png"><img src="docs/sources.png" alt="Source manager with site icons, checkboxes, health checks, and per-site actions"></a>
-
-Test a site, check a group of sources, or restore a removed entry. Account settings stay with the individual site.
-
-</td>
-<td valign="top">
-
-**Search by image**
-
-<a href="docs/reverse.png"><img src="docs/reverse.png" alt="Reverse search dialog with the selected image and a choice of providers"></a>
-
-Choose a provider before submitting. Matches open in another tab so you can return to the original search.
+Choose a provider before submitting the image. Matches open in another tab, keeping the original search in reach.
 
 </td>
 </tr>
 </table>
+
+### Inspect a result without leaving the search
+
+![Framebird viewer showing a meadow with a filmstrip of results from both boards](docs/viewer.png)
+
+Right-click a result and choose **Open viewer**. Scroll to zoom around the pointer, drag to pan and press **F11** for fullscreen. Use the filmstrip or arrow keys to move through nearby results.
+
+### Compare two boards side by side
+
+![A Konachan landscape and a Safebooru sunset shown side by side in Compare mode](docs/compare.png)
+
+Right-click another filmstrip thumbnail to compare it with the current image. Here, [Konachan #379126](https://konachan.net/post/show/379126) is on the left and [Safebooru #4014512](https://safebooru.org/index.php?page=post&s=view&id=4014512) is on the right. Choose **Wipe** to drag a divider across two versions of the same artwork.
 
 ### From a broad search to a shortlist
 
@@ -140,6 +130,10 @@ Start with **Find similar** on a thumbnail, **Search by image** in a preview, or
 If Yandex Direct encounters a verification prompt, choose **Search again → Yandex Images**. Framebird does not automatically forward your image to a second provider.
 
 ## Sources
+
+![Framebird source manager with Safebooru and Konachan selected](docs/sources.png)
+
+Select boards in the sidebar or open **Manage** to test connections and review individual account settings.
 
 | Source family | Examples | Good to know |
 | --- | --- | --- |
