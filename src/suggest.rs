@@ -199,7 +199,14 @@ impl Suggestions {
         }
         picks
     }
-    pub fn edit(&mut self, ui: &mut Ui, query: &mut String, tab: usize) -> Response {
+    pub fn edit(
+        &mut self,
+        ui: &mut Ui,
+        query: &mut String,
+        tab: usize,
+        prefix: &str,
+        width: f32,
+    ) -> Response {
         let id = ui.make_persistent_id(("tag search", tab));
         let mut accept = None;
         let mut cancel = false;
@@ -224,10 +231,14 @@ impl Suggestions {
             });
         }
         let edit = ui.add_sized(
-            [ui.available_width() - 275., 34.],
+            [width, 34.],
             TextEdit::singleline(query)
                 .id(id)
-                .hint_text("Search tags, e.g. landscape sky"),
+                .hint_text(if prefix.is_empty() {
+                    "Search tags, e.g. landscape sky"
+                } else {
+                    "Add tag…"
+                }),
         );
         let pointer_inside = self
             .bounds
@@ -246,9 +257,9 @@ impl Suggestions {
             return edit;
         }
         if active != self.current || edit.changed() {
-            self.rows = active
-                .as_ref()
-                .map_or_else(Vec::new, |(_, _, s)| self.matches(s, query));
+            self.rows = active.as_ref().map_or_else(Vec::new, |(_, _, s)| {
+                self.matches(s, &format!("{prefix} {query}"))
+            });
             self.current = active;
             self.selected = None;
             accept = None;

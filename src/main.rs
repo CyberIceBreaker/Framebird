@@ -28,9 +28,11 @@ use std::{
     },
 };
 mod appearance;
+mod chips;
 use appearance::{accent, primary, shell};
 #[derive(Default)]
 struct Tab {
+    plain: bool,
     sleep: Option<Vec<u8>>,
     idle: Option<std::time::Instant>,
     web: Option<yandex::Browser>,
@@ -269,7 +271,7 @@ impl App {
             auto_enabled: t.auto_enabled,
             page,
             term: t.query.trim().into(),
-            query: t.query.clone(),
+            query: t.query.trim().to_owned(),
             ..Default::default()
         };
         if page == 1 || t.filter.seed == 0 {
@@ -805,10 +807,13 @@ impl App {
         let t = &mut self.tabs[self.tab];
         ui.horizontal(|ui| {
             ui.spacing_mut().interact_size.y = 32.;
-            let edit = self.suggestions.edit(ui, &mut t.query, self.tab);
-            if std::mem::take(&mut self.focus_search) {
-                edit.request_focus()
-            }
+            let edit = chips::field(
+                ui,
+                t,
+                &mut self.suggestions,
+                self.tab,
+                std::mem::take(&mut self.focus_search),
+            );
             if ui
                 .button("Paste")
                 .on_hover_text("Replace search with clipboard text")
@@ -827,7 +832,7 @@ impl App {
                     Err(_) => self.status = "No text available on the clipboard".into(),
                 }
             }
-            let fav = self.s.favorites.iter().position(|s| s == &t.query);
+            let fav = self.s.favorites.iter().position(|s| s == t.query.trim());
             if ui
                 .button(if fav.is_some() { "★" } else { "☆" })
                 .on_hover_text("Toggle saved search")
@@ -840,7 +845,7 @@ impl App {
                         .db
                         .execute("DELETE FROM viewed WHERE favorite=?", [&removed]);
                 } else {
-                    self.s.favorites.push(t.query.clone())
+                    self.s.favorites.push(t.query.trim().to_owned())
                 }
                 self.dirty = true
             }
@@ -1426,15 +1431,17 @@ ui.horizontal_wrapped(|ui|{
                         ui.horizontal_wrapped(|ui| {
                             for tag in p.tags.split_whitespace() {
                                 let (kind,color)=workspace::category(p,tag,ui.visuals().dark_mode);
-let tag_button=ui.small_button(RichText::new(tag).color(color)).on_hover_text(format!("{kind} · Click to search. Right-click to favorite or block."));
+let tag_button=ui.small_button(RichText::new(tag).color(color)).on_hover_text(format!("{kind} · Click to search. Shift-click to combine. Right-click for more options."));
                                 tag_button.context_menu(|ui|{
-                                    let idx=self.s.favorites.iter().position(|v|v==tag);
+                                    if ui.button("Add to search").clicked(){chips::combine(&mut t.query,tag,false);page=Some(1);ui.close();}
+if ui.button("Exclude from search").clicked(){chips::combine(&mut t.query,tag,true);page=Some(1);ui.close();}
+let idx=self.s.favorites.iter().position(|v|v==tag);
                                     if ui.button(if idx.is_some(){"Remove favorite"}else{"Favorite tag"}).clicked(){
                                     if let Some(i)=idx{self.s.favorites.remove(i);}else{self.s.favorites.push(tag.into());}self.dirty=true;ui.close();}
                                     if ui.button("Block tag").clicked(){self.s.block.push(' ');self.s.block.push_str(tag);self.dirty=true;ui.close();}
                                 });
                                 if tag_button.clicked(){
-                                    t.query = tag.into();
+                                    if ui.input(|input|input.modifiers.shift){chips::combine(&mut t.query,tag,false);}else{t.query = tag.into();}
                                     page = Some(1)
                                 }
                             }
@@ -1941,6 +1948,27 @@ mod tests {
                 }],
             )
         }
+    }
+    #[test]
+    fn submitted_bubbles_toggle_remove_and_accept_more_tags() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = Context::default();
+        let mut a = App::with_profile(&ctx, temp.path()).unwrap();
+        a.tabs[0].query = "sky mountain".into();
+        a.tabs[0].term = a.tabs[0].query.clone();
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        click(&ctx, &mut a, pos2(239., 94.));
+        assert_eq!(a.tabs[0].query.trim(), "-sky mountain");
+        frame(&ctx, &mut a, vec![]);
+        click(&ctx, &mut a, pos2(277., 94.));
+        assert_eq!(a.tabs[0].query.trim(), "mountain");
+        frame(&ctx, &mut a, vec![Input::Text("sunset ".into())]);
+        assert_eq!(a.tabs[0].query, "mountain sunset ");
+        frame(&ctx, &mut a, vec![key(Key::Backspace)]);
+        assert_eq!(a.tabs[0].query.trim(), "mountain");
+        assert_eq!(a.inflight, 0);
     }
     #[test]
     fn paste_event_enters_search_text() {
