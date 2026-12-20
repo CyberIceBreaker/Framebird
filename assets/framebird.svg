@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 460" width="460" height="460">
+  <title>Framebird</title>
+  <defs>
+    <linearGradient id="teal" x2="0.85" y2="1">
+      <stop stop-color="#12968e"/>
+      <stop offset="1" stop-color="#05635f"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#teal)" d="M49 46 255 90Q269 93 277 104L315 154 230 218Z
+    M248 218 354 137Q363 130 374 134L445 159 389 172 351 231 328 250 328 218Z
+    M242 231H314V348L279 313 242 348Z
+    M230 233 230 309 40 413Z
+    M214 221 114 285 15 280Z"/>
+</svg>
