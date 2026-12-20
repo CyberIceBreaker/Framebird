@@ -4,11 +4,15 @@
 
 # Framebird
 
+[![Latest release](https://img.shields.io/github/v/release/CyberIceBreaker/Framebird?style=flat&color=087F79)](https://github.com/CyberIceBreaker/Framebird/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/CyberIceBreaker/Framebird/total?style=flat&color=087F79)](https://github.com/CyberIceBreaker/Framebird/releases)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-24628B)](#quick-start)
+[![Rust](https://img.shields.io/badge/built_with-Rust-995331)](#build-on-windows)
+[![Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-087F79)](LICENSE)
+
 **Search multiple imageboards and boorus at once.**
 
 Choose your boards, type a tag once and browse one continuous grid. Each result shows where it came from. When boards share the same file hash, Framebird groups the copies and keeps links to the original posts.
-
-Windows x64 &nbsp; · &nbsp; Native Rust app &nbsp; · &nbsp; 60 catalog entries &nbsp; · &nbsp; Apache 2.0
 
 [Windows releases](https://github.com/CyberIceBreaker/Framebird/releases) · [Quick start](#quick-start) · [Visual tour](#visual-tour) · [Sources](#sources) · [Performance](#performance) · [Full guide](README.txt)
 
