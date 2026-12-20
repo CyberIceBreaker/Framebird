@@ -1,0 +1,26 @@
+Copyright 2011-2015 Bionus
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+Framebird uses a native Rust application and adapted source definitions.
+
+Framebird includes adapted site definitions and helper functions from
+Bionus/imgbrd-grabber, revision c0414fb533244b8d3b4c166b8ecc1691ba2e232c,
+under the Apache License 2.0. Source models were transpiled to JavaScript
+and integrated with a Rust host. Nijie URL handling was corrected. The X
+and Tumblr connectors use separate Rust implementations.
+
+Framebird also uses source model icons from the above upstream revision.
+Local changes include media URL selection, Kemono support, API parsing and
+source page handling. Site favicons from safebooru.org, yande.re, konachan.net,
+www.tumblr.com, rule34.xxx, derpibooru.org, www.deviantart.com, gelbooru.com
+and www.pixiv.net identify the respective sites. Marks belong to their owners.
