@@ -154,6 +154,14 @@ impl Media {
             self.request(p, true, Self::key(p, 1400));
         }
     }
+    pub fn clear_search_cache(&mut self) {
+        self.cache.clear();
+        self.palettes.clear();
+        self.sample = None;
+        self.queued.try_iter().for_each(drop);
+        self.pending.clear();
+    }
+
     pub fn release_pixels(&mut self) {
         self.sample = None;
     }
@@ -220,10 +228,13 @@ impl Media {
         }
         let mut failures = 0;
         while let Ok((k, r)) = self.rx.try_recv() {
+            // A worker can finish after the last search tab closed.
+            if !self.pending.remove(&k) {
+                continue;
+            }
             if r.is_err() && !k.starts_with("zoom/") {
                 failures += 1
             }
-            self.pending.remove(&k);
             if let Ok(img) = &r {
                 self.palettes
                     .insert(k.clone(), crate::discovery::palette(img));
@@ -399,6 +410,63 @@ mod tests {
             }
         });
     }
+    #[test]
+    fn cleared_cache_ignores_late_results() {
+        let ctx = Context::default();
+        let mut media = Media::new(Client::new(), ctx.clone());
+        let (tx, rx) = crossbeam_channel::unbounded();
+        media.rx = rx;
+        for key in ["1400/first", "1400/late"] {
+            media.pending.insert(key.into());
+            tx.send((key.into(), Ok(ColorImage::filled([8, 8], Color32::RED))))
+                .unwrap();
+            if key.ends_with("first") {
+                media.poll(&ctx);
+                assert!(media.sample.is_some());
+            }
+        }
+        media.clear_search_cache();
+        media.poll(&ctx);
+        assert!(media.cache.is_empty() && media.palettes.is_empty() && media.sample.is_none());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "Linux RSS benchmark with synthetic thumbnails"]
+    fn linux_thumbnail_churn() {
+        let ctx = Context::default();
+        let mut media = Media::new(Client::new(), ctx.clone());
+        let (tx, rx) = crossbeam_channel::unbounded();
+        media.rx = rx;
+        use egui_software_backend::{ColorFieldOrder, EguiSoftwareRender};
+        let mut renderer = EguiSoftwareRender::new(ColorFieldOrder::Bgra);
+        let initial = ctx.run_ui(Default::default(), |_| {});
+        renderer.render_to_canvas(64, 64, &[], &initial.textures_delta, 1.);
+        drop(initial);
+        for page in 1..=150 {
+            for tile in 0..40 {
+                let image = ColorImage::filled([256, 192], Color32::from_rgb(page, tile, 80));
+                let key = format!("{page}/{tile}");
+                media.pending.insert(key.clone());
+                tx.send((key, Ok(image))).unwrap();
+            }
+            media.clock += 1;
+            media.poll(&ctx);
+            let delta = ctx.tex_manager().write().take_delta();
+            renderer.render_to_canvas(64, 64, &[], &delta, 1.);
+            drop(delta);
+            assert_eq!(media.cache.len(), (usize::from(page) * 40).min(160));
+            assert_eq!(media.palettes.len(), media.cache.len());
+            if page % 25 == 0 {
+                let status = std::fs::read_to_string("/proc/self/status").unwrap();
+                println!(
+                    "{page} pages {}",
+                    status.lines().find(|s| s.starts_with("VmRSS")).unwrap()
+                );
+            }
+        }
+    }
+
     #[test]
     fn hover_limits_pending_samples_and_never_requests_a_second_original() {
         let (tx, jobs) = bounded(12);

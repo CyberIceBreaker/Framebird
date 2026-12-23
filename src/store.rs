@@ -119,8 +119,17 @@ pub fn profile_dir() -> Result<PathBuf> {
 pub fn database() -> Result<Connection> {
     open_profile(&profile_dir()?)
 }
+fn create_profile_dir(base: &Path) -> std::io::Result<()> {
+    let mut dirs = fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        dirs.mode(0o700);
+    }
+    dirs.recursive(true).create(base)
+}
 pub fn lock_profile(base: &Path) -> Result<fs::File> {
-    fs::create_dir_all(base)?;
+    create_profile_dir(base)?;
     let lock = fs::File::options()
         .read(true)
         .write(true)
@@ -132,7 +141,7 @@ pub fn lock_profile(base: &Path) -> Result<fs::File> {
     Ok(lock)
 }
 pub fn open_profile(base: &Path) -> Result<Connection> {
-    fs::create_dir_all(base)?;
+    create_profile_dir(base)?;
     let db = Connection::open(base.join("library.sqlite"))?;
     db.busy_timeout(Duration::from_secs(4))?;
     db.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY,data TEXT NOT NULL);

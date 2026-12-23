@@ -221,6 +221,12 @@ cargo test --release --locked --bin framebird sleeping_tab_releases -- --nocaptu
 
 </details>
 
+## Linux desktop preview
+
+Framebird now has a Linux x86-64 build for glibc-based systems. It shares the Windows interface and search engine. See the [Linux guide](docs/linux.md) for running the preview, building from source and checking desktop integration. The published Windows ZIP is for Windows only.
+
+On Linux, test startup with `xvfb-run -a python3 scripts/smoke-linux.py PATH_TO_EXTRACTED_FOLDER` after extracting the portable archive. This requires Xvfb, xauth and xwininfo. It uses a temporary profile.
+
 ## Build on Windows
 
 Use stable Rust with the MSVC toolchain, Visual Studio C++ Build Tools, and the Windows SDK. From the repository root in PowerShell, run

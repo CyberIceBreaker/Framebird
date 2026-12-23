@@ -8,8 +8,10 @@
 !/NOTICE
 !/README.txt
 !/README.md
+/TODO.md
 !/docs/
 /docs/*
+!/docs/linux.md
 !/docs/browse.png
 !/docs/viewer.png
 !/docs/social-preview.png

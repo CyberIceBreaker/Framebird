@@ -12,6 +12,7 @@ impl Board {
         Ok(keyring::Entry::new("Framebird", &self.credential_id())?)
     }
     // Read credentials saved by earlier installations without copying secrets.
+    #[cfg(windows)]
     fn legacy_entry(&self) -> Result<keyring::Entry> {
         Ok(keyring::Entry::new("Grabber RS", &self.credential_id())?)
     }
@@ -19,6 +20,16 @@ impl Board {
         let id = self.credential_id();
         let mut a: Credentials = match self.entry()?.get_password() {
             Ok(s) => serde_json::from_str(&s)?,
+            // A Linux desktop may not have a Secret Service provider (e.g. a
+            // minimal window manager). Anonymous and environment-based searches
+            // must still work. Saving and deleting always report keyring errors.
+            #[cfg(target_os = "linux")]
+            Err(
+                keyring::Error::NoEntry
+                | keyring::Error::PlatformFailure(_)
+                | keyring::Error::NoStorageAccess(_),
+            ) => Credentials::default(),
+            #[cfg(windows)]
             Err(keyring::Error::NoEntry) => match self.legacy_entry()?.get_password() {
                 Ok(s) => serde_json::from_str(&s)?,
                 Err(keyring::Error::NoEntry) => Credentials::default(),
@@ -48,7 +59,12 @@ impl Board {
         Ok(())
     }
     pub fn forget(&self) -> Result<()> {
-        for entry in [self.legacy_entry()?, self.entry()?] {
+        let entries = [
+            #[cfg(windows)]
+            self.legacy_entry()?,
+            self.entry()?,
+        ];
+        for entry in entries {
             match entry.delete_credential() {
                 Ok(()) | Err(keyring::Error::NoEntry) => {}
                 Err(e) => return Err(e.into()),
