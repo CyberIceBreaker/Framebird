@@ -14,7 +14,7 @@
 
 Looking for a wallpaper you saw weeks ago? Start with the tags you remember. Framebird puts results from all your boards in one grid, so you can browse without juggling tabs. When two boards share the same file hash, you get one tile with links to both posts.
 
-[Windows releases](https://github.com/CyberIceBreaker/Framebird/releases) · [Quick start](#quick-start) · [Visual tour](#visual-tour) · [Sources](#sources) · [Performance](#performance) · [Full guide](README.txt)
+[Windows and Linux downloads](https://github.com/CyberIceBreaker/Framebird/releases) · [Quick start](#quick-start) · [Visual tour](#visual-tour) · [Sources](#sources) · [Performance](#performance) · [Full guide](README.txt)
 
 </div>
 
@@ -90,7 +90,7 @@ Right-click a result and choose **Open viewer**. Scroll to zoom around the point
 
 Right-click a second thumbnail in the filmstrip to put the images side by side. Comparing two versions of the same drawing? Choose **Wipe** and drag the divider to see where they differ.
 
-### Combine tags in the 0.16.1 preview
+### Combine tags
 
 Type `cat sweater -snow` and press **Enter**. Space separates tags and **Tab** accepts a suggestion. Click a tag bubble to switch between including and excluding it, or click **×** to remove it. Press **Enter** to apply your changes.
 
@@ -211,7 +211,7 @@ cargo test --release --locked --bin framebird sleeping_tab_releases -- --nocaptu
 
 ## Linux desktop preview
 
-Framebird now has a Linux x86-64 build for glibc-based systems. It shares the Windows interface and search engine. See the [Linux guide](docs/linux.md) for running the preview, building from source and checking desktop integration. The published Windows ZIP is for Windows only.
+Framebird now has a Linux x86-64 build for glibc-based systems. It shares the Windows interface and search engine. See the [Linux guide](docs/linux.md) for running the preview, building from source and checking desktop integration. Download the AppImage or portable archive from [Releases](https://github.com/CyberIceBreaker/Framebird/releases).
 
 On Linux, test startup with `xvfb-run -a python3 scripts/smoke-linux.py PATH_TO_EXTRACTED_FOLDER` after extracting the portable archive. This requires Xvfb, xauth and xwininfo. It uses a temporary profile.
 
