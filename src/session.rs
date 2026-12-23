@@ -50,7 +50,7 @@ pub(super) fn safe_post(mut p: Post) -> Post {
 }
 impl App {
     fn session_bytes(&self) -> Result<Vec<u8>> {
-        let eligible = |t: &&Tab| t.reverse.is_none() && t.web.is_none();
+        let eligible = |t: &&Tab| t.reverse.is_none() && !t.has_browser();
         let index = self
             .tabs
             .iter()

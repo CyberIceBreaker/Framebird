@@ -14,7 +14,7 @@ impl Tab {
     pub(super) fn nap(&mut self) -> Result<()> {
         if self.raw.is_empty()
             || self.pending != 0
-            || self.web.is_some()
+            || self.has_browser()
             || self.reverse.is_some()
             || self.selection_count() != 0
             || self.preview.is_some()

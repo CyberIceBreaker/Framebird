@@ -538,6 +538,7 @@ fn run(
 
 #[derive(Default)]
 pub struct SearchBox {
+    #[cfg(windows)]
     share_link: bool,
     pub input: Option<Input>,
     engine: Engine,
@@ -612,7 +613,7 @@ impl App {
             ui.radio_value(&mut state.engine,Engine::Gallery,"E-Hentai    ·    Matching galleries");
             ui.radio_value(&mut state.engine,Engine::Baidu,"Baidu Images    ·    Similar images");
             ui.radio_value(&mut state.engine,Engine::Direct,"Yandex Direct    ·    Native results, experimental");
-            ui.radio_value(&mut state.engine,Engine::YandexWeb,"Yandex Images    ·    Interactive search, no key");
+            ui.radio_value(&mut state.engine,Engine::YandexWeb,if cfg!(windows){"Yandex Images    ·    Interactive search, no key"}else{"Yandex Images    ·    Open in browser"});
             ui.radio_value(&mut state.engine,Engine::Yandex,"Yandex Cloud    ·    Native grid, API key");
             let link=input.public_link();
             ui.add_enabled_ui(link.is_some(),|ui|{
@@ -620,7 +621,17 @@ impl App {
             });
             ui.separator();
             let ready=if state.engine==Engine::YandexWeb{
-                ui.weak("Framebird keeps Yandex cookies on this device. Yandex may still ask for verification.");
+                #[cfg(not(windows))]
+{
+ if let Some(url)=link.as_deref().and_then(yandex_browser){
+ ui.label("Share this public image URL with Yandex using your default browser.");
+ ui.add(Label::new(link.as_deref().unwrap()).truncate());
+ if primary(ui,"Open Yandex in browser").clicked(){browser=Some(url);}
+ }else{ui.label("This option needs a public image URL. Use Yandex Direct for files or clipboard images.");}
+ false
+}
+#[cfg(windows)] {
+ ui.weak("Framebird keeps Yandex cookies on this device. Yandex may still ask for verification.");
                 if let Some(url)=link.as_deref().and_then(yandex_browser){
                     ui.checkbox(&mut state.share_link,"Share the public image URL instead of uploading a JPEG");
                     if state.share_link {
@@ -631,7 +642,7 @@ impl App {
                 if !state.share_link || link.is_none(){
                     ui.label("Uploads a resized JPEG to Yandex without the original filename or metadata.");
                 }
-                true
+                true }
             }else if state.engine==Engine::Yandex{
                 ui.label("In-app search sends a resized JPEG to Yandex and uses your API quota. Credentials stay in memory for this session.");
                 ui.add(TextEdit::singleline(&mut state.folder).hint_text("Yandex Cloud folder ID").desired_width(f32::INFINITY));
@@ -648,13 +659,13 @@ impl App {
                 ui.label(format!("Sends a resized JPEG to {}. The copy excludes the original filename and metadata.",state.engine.name()));
                 true
             };
-            ui.weak("Matches open in a new tab. Providers can return unrelated or sensitive results.");
+            if cfg!(windows)||state.engine!=Engine::YandexWeb{ui.weak("Matches open in a new tab. Providers can return unrelated or sensitive results.");}
             ready
             }).inner;
             ui.separator();
             ui.horizontal(|ui|{
                 ui.add_enabled_ui(ready,|ui|{
-                    submit=primary(ui,"Search by image").clicked();
+                    if cfg!(windows)||state.engine!=Engine::YandexWeb{submit=primary(ui,"Search by image").clicked();}
                 });
                 let cancel=ui.button("Cancel");
                 #[cfg(test)] { state.cancel_rect=Some(cancel.rect); }
@@ -680,6 +691,7 @@ impl App {
                 _ => Default::default(),
             };
             let input = state.input.take().unwrap();
+            #[cfg(windows)]
             if engine == Engine::YandexWeb {
                 let web = if state.share_link
                     && let Some(url) = input.public_link().as_deref().and_then(yandex_browser)
@@ -800,6 +812,19 @@ mod tests {
         }));
         assert!(input.public_link().is_none());
     }
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "Requires isolated clipboard with a 32x24 PNG"]
+    fn linux_image_paste() {
+        let mut search = SearchBox::default();
+        search.paste().unwrap();
+        let Some(Input::Clipboard(bytes)) = search.input else {
+            panic!("Expected an image");
+        };
+        let img = image::load_from_memory(&bytes).unwrap();
+        assert_eq!((img.width(), img.height()), (32, 24));
+    }
+
     #[test]
     fn clipboard_rejects_invalid_sizes() {
         assert!(clipboard_file(usize::MAX, 2, vec![]).is_err());

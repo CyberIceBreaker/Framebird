@@ -328,7 +328,7 @@ impl App {
         let mut close = false;
         Window::new(format!("{} account",b.name)).open(&mut show).collapsible(false).default_width(430.).show(ctx,|ui|{
             ui.strong(&b.base);ui.label(b.hint());
-            ui.weak("Credentials are saved per site in Windows Credential Manager. Saving replaces the previous entry.");
+            ui.weak(if cfg!(windows){"Credentials are saved per site in Windows Credential Manager. Saving replaces the previous entry."}else{"Credentials use your desktop Secret Service keyring. Unlock it to save an account."});
             ui.label("Username or user ID");ui.text_edit_singleline(&mut self.account.user);
             ui.label("API key");ui.add(TextEdit::singleline(&mut self.account.key).password(true));
             ui.label("Bearer token (instead of a key)");ui.add(TextEdit::singleline(&mut self.account.token).password(true));

@@ -11,6 +11,7 @@ mod source_manager;
 mod suggest;
 mod viewer;
 mod workspace;
+#[cfg(windows)]
 mod yandex;
 use anyhow::Result;
 use crossbeam_channel::{Receiver, Sender, unbounded};
@@ -35,6 +36,7 @@ struct Tab {
     plain: bool,
     sleep: Option<Vec<u8>>,
     idle: Option<std::time::Instant>,
+    #[cfg(windows)]
     web: Option<yandex::Browser>,
     reverse: Option<reverse::Results>,
     raw: Vec<Post>,
@@ -53,6 +55,18 @@ struct Tab {
     gallery_tab: bool,
     auto_tags: String,
     auto_enabled: bool,
+}
+impl Tab {
+    fn has_browser(&self) -> bool {
+        #[cfg(windows)]
+        {
+            self.web.is_some()
+        }
+        #[cfg(not(windows))]
+        {
+            false
+        }
+    }
 }
 const SEARCH_SLOTS: usize = 7;
 enum Event {
@@ -103,6 +117,7 @@ struct App {
 
     custom_url: String,
     custom_kind: String,
+    #[cfg(windows)]
     yandex_profile: std::path::PathBuf,
     _lock: std::fs::File,
     batch_pages: u32,
@@ -157,6 +172,7 @@ impl App {
             suggestions.learn(q, 500);
         }
         let mut a = Self {
+            #[cfg(windows)]
             yandex_profile: path.join("YandexWebView"),
             reverse: Default::default(),
             viewer: Default::default(),
@@ -725,7 +741,7 @@ impl App {
                                         if button.clicked() {
                                             self.tab = i;
                                         }
-                                        if self.tabs.len() > 1 || t.web.is_some() {
+                                        if self.tabs.len() > 1 || t.has_browser() {
                                             let close =
                                                 ui.small_button("×").on_hover_text("Close tab");
                                             bounds = bounds.union(close.rect);
@@ -772,6 +788,7 @@ impl App {
             return;
         }
         ui.add_space(6.);
+        #[cfg(windows)]
         if self.tabs[self.tab].web.is_some() {
             self.focus_search = false;
             let tab = &mut self.tabs[self.tab];
@@ -1756,6 +1773,7 @@ impl App {
         self.poll(ctx);
         self.maintain_workspace(ctx);
         if self.viewer.active {
+            #[cfg(windows)]
             for tab in &mut self.tabs {
                 if let Some(w) = &mut tab.web {
                     w.present(false);
@@ -1825,13 +1843,16 @@ impl App {
         self.confirm_delete(ctx);
         self.account_window(ctx);
         self.reverse_dialog(ctx);
-        let covered = self.view != 0
-            || self.editing.is_some()
-            || self.reverse.input.is_some()
-            || Popup::is_any_open(ctx);
-        for (i, t) in self.tabs.iter_mut().enumerate() {
-            if let Some(web) = &mut t.web {
-                web.present(!covered && i == self.tab);
+        #[cfg(windows)]
+        {
+            let covered = self.view != 0
+                || self.editing.is_some()
+                || self.reverse.input.is_some()
+                || Popup::is_any_open(ctx);
+            for (i, t) in self.tabs.iter_mut().enumerate() {
+                if let Some(web) = &mut t.web {
+                    web.present(!covered && i == self.tab);
+                }
             }
         }
         if self.dirty {
@@ -1884,6 +1905,7 @@ fn main() -> Result<(), String> {
     if std::env::args().nth(1).as_deref() == Some("--reference-window") {
         return viewer::detached();
     }
+    #[cfg(windows)]
     let _sta = yandex::Apartment::init();
     let icon = image::load_from_memory(include_bytes!("../assets/framebird.png"))
         .map_err(|e| e.to_string())?
@@ -1981,7 +2003,7 @@ mod tests {
         assert_eq!(app.tabs[0].query, "landscape sky");
     }
     #[test]
-    #[ignore = "requires a Windows desktop clipboard"]
+    #[ignore = "requires a desktop clipboard"]
     fn paste_button_handles_native_clipboard() {
         let temp = tempfile::tempdir().unwrap();
         let ctx = Context::default();

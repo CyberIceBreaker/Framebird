@@ -224,6 +224,7 @@ impl App {
     pub fn close_tab(&mut self, i: usize) {
         self.tabs.remove(i);
         if self.tabs.is_empty() {
+            self.media.clear_search_cache();
             self.tabs.push(Tab::default())
         }
         self.tab = self
