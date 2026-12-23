@@ -5,7 +5,7 @@
 # Framebird
 
 [![Latest release](https://img.shields.io/github/v/release/CyberIceBreaker/Framebird?style=flat&color=087F79)](https://github.com/CyberIceBreaker/Framebird/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/CyberIceBreaker/Framebird/total?style=flat&color=087F79)](https://github.com/CyberIceBreaker/Framebird/releases)
+[![App downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FCyberIceBreaker%2FFramebird%2Frefs%2Fheads%2Fbadges%2Fdownloads.json%3Fv%3D1&style=flat)](https://github.com/CyberIceBreaker/Framebird/releases)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-24628B)](#quick-start)
 [![Rust](https://img.shields.io/badge/built_with-Rust-995331)](#build-on-windows)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-087F79)](LICENSE)
