@@ -10,43 +10,31 @@
 [![Rust](https://img.shields.io/badge/built_with-Rust-995331)](#build-on-windows)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-087F79)](LICENSE)
 
-**Search multiple imageboards and boorus at once.**
+**Search several boorus and imageboards at once.**
 
-Choose your boards, type a tag once and browse one continuous grid. Each result shows where it came from. When boards share the same file hash, Framebird groups the copies and keeps links to the original posts.
+Looking for a wallpaper you saw weeks ago? Start with the tags you remember. Framebird puts results from all your boards in one grid, so you can browse without juggling tabs. When two boards share the same file hash, you get one tile with links to both posts.
 
 [Windows releases](https://github.com/CyberIceBreaker/Framebird/releases) · [Quick start](#quick-start) · [Visual tour](#visual-tour) · [Sources](#sources) · [Performance](#performance) · [Full guide](README.txt)
 
 </div>
 
-![Framebird showing Safe results from Safebooru and Konachan together, with both boards selected](docs/browse.png)
-
-**One search, two boorus, 24 results.** We searched Safebooru and Konachan for `landscape no_humans sky` with **Safe** selected. Each board loads independently, so you can browse the first results while other boards respond.
-
-<details>
-<summary>Artwork credits and original posts</summary>
-
-The screenshots use the same set of Safe-rated results. Open a post for its tags and artist credits where available.
-
-**Safebooru** · [4017092](https://safebooru.org/index.php?page=post&s=view&id=4017092) · [3955161](https://safebooru.org/index.php?page=post&s=view&id=3955161) · [3962603](https://safebooru.org/index.php?page=post&s=view&id=3962603) · [4014512](https://safebooru.org/index.php?page=post&s=view&id=4014512) · [4195899](https://safebooru.org/index.php?page=post&s=view&id=4195899) · [3992732](https://safebooru.org/index.php?page=post&s=view&id=3992732) · [4197536](https://safebooru.org/index.php?page=post&s=view&id=4197536) · [3998228](https://safebooru.org/index.php?page=post&s=view&id=3998228) · [4004478](https://safebooru.org/index.php?page=post&s=view&id=4004478) · [3992619](https://safebooru.org/index.php?page=post&s=view&id=3992619) · [3964690](https://safebooru.org/index.php?page=post&s=view&id=3964690) · [4008459](https://safebooru.org/index.php?page=post&s=view&id=4008459) · [3987458](https://safebooru.org/index.php?page=post&s=view&id=3987458) · [3955730](https://safebooru.org/index.php?page=post&s=view&id=3955730) · [4010322](https://safebooru.org/index.php?page=post&s=view&id=4010322)
-
-**Konachan** · [379126](https://konachan.net/post/show/379126) · [390020](https://konachan.net/post/show/390020) · [372581](https://konachan.net/post/show/372581) · [372583](https://konachan.net/post/show/372583) · [372582](https://konachan.net/post/show/372582) · [393103](https://konachan.net/post/show/393103) · [399936](https://konachan.net/post/show/399936) · [396601](https://konachan.net/post/show/396601) · [372478](https://konachan.net/post/show/372478)
-
-</details>
+![Safe-rated cat illustrations from Safebooru and Konachan in Framebird](docs/browse.png)
 
 ## Why use Framebird?
 
-- **Search across boards.** Combine sources such as Safebooru, Konachan, Danbooru, Gelbooru and Yande.re. Start typing a tag for suggestions, exclude unwanted terms, or filter by rating, resolution, format and color. Availability and rating labels vary by site.
-- **Catch up on favorite tags.** Group saved searches, hide posts you’ve marked as viewed and enable **Watch** to check for changes while the app is open. After the first check, Framebird compares up to 25 results per enabled source every 30 minutes.
-- **Find the source of an image.** Press **Ctrl+Shift+B** to start from your clipboard. Pick a reverse search provider and open the matches in a separate tab.
-- **Keep a collection organized.** Skip saved posts, compare copies and queue downloads into folders by artist, source or search. Framebird saves the file supplied by the source without re-encoding it.
-- **Build references for your next drawing.** Collect images on a movable board or keep a reference window above your canvas. Wallpaper hunters can compare crops and check dimensions before downloading.
+- **Get specific.** Start with `cat`, add `sweater`, then use `-snow` to leave out snowy scenes. Click a tag bubble to change your mind.
+- **Follow a favorite artist.** Star a search and turn on **Watch**. Framebird checks for new posts every 30 minutes while it’s open. Use **Unviewed only** to pick up where you left off.
+- **Find an image you only have as a screenshot.** Press **Ctrl+Shift+B** to paste it, choose a provider and open the matches in another tab.
+- **Keep the version you like.** Compare two posts side by side, check the dimensions and save the file the board provides. Framebird skips re-encoding and can sort downloads into folders by artist or source.
+- **Draw with references close by.** Pin a window above your canvas or arrange several images on a reference board.
 
 ## Quick start
 
 Find the Windows x64 ZIP on the [Releases page](https://github.com/CyberIceBreaker/Framebird/releases). Extract the complete archive and run **Framebird.exe**. The portable build is unsigned. Starting from the repository? [Build on Windows](#build-on-windows).
 
-1. **Choose your boards.** Safebooru starts enabled. Check Konachan in the sidebar and choose **Safe** in the rating menu to try the two-board example above.
-2. **Try a search.** Press **Ctrl+L**, type `landscape no_humans sky`, and press **Enter**. Leave the field blank for the latest posts on sources that support it.
+1. **Choose your boards.** Safebooru is on by default. Check Konachan in the sidebar and choose **Safe**. Each site sets its own ratings.
+2. **Try a search.** Press **Ctrl+L**, type `cat` and press **Enter**. Add a second tag if you want to narrow it down.
+
 3. **Compare images.** Hover to zoom, right-click to preview, then use **←** and **→** to move between results.
 4. **Save your picks.** Click tiles to select them, choose **Download selected**, and monitor the queue in **Downloads**.
 
@@ -57,15 +45,15 @@ Find the Windows x64 ZIP on the [Releases page](https://github.com/CyberIceBreak
 
 ### Find more of what you like
 
-![For You ranking landscape results from two boards by interests including clouds, mountains and sunsets](docs/for-you.png)
+![For You with cats, cozy sweaters and pastel illustrations](docs/for-you.png)
 
-**For You** ranks matches locally using your interests, favorite searches and likes. In this example, adding `clouds`, `mountain` and `sunset` brings those scenes to the front. Choose **Load picks** to search up to three suggested topics on enabled sites.
+Add a few interests like `cat`, `sweater` and `blue_eyes`. **For You** uses them alongside your favorites and likes to sort suggestions on your device. Choose **Load picks** when you want to search your boards for more.
 
 ### Search by color across boards
 
-![Blue color filter narrowing the same 24 Safe results to 10 on Safebooru and Konachan](docs/color-search.png)
+![Filtering illustrations by a soft pink color in Framebird](docs/color-search.png)
 
-**24 results → 10 blue matches.** Choose a color in **Filters** and adjust tolerance to include more shades. Framebird samples thumbnail palettes locally. The AI filter uses provider tags, so untagged AI artwork can still appear.
+Remember the pink background but forgot the tags? Pick a shade in **Filters**. Increase the tolerance to include nearby colors. Framebird checks thumbnail palettes on your device.
 
 <table>
 <tr>
@@ -73,7 +61,7 @@ Find the Windows x64 ZIP on the [Releases page](https://github.com/CyberIceBreak
 
 **Start from a palette**
 
-[![Preview of a meadow with six color swatches, tags and a link to the source](docs/preview.png)](docs/preview.png)
+[![Preview of a cozy illustration with six color swatches, tags and a link to the source](docs/preview.png)](docs/preview.png)
 
 Click a swatch to search for that color. Right-click to copy the hex code, or select a tag to start a new search.
 
@@ -82,7 +70,7 @@ Click a swatch to search for that color. Right-click to copy the hex code, or se
 
 **Start from an image**
 
-[![Reverse search provider picker opened from a Safe Safebooru landscape](docs/reverse.png)](docs/reverse.png)
+[![Reverse search provider picker opened from a Safe-rated illustration](docs/reverse.png)](docs/reverse.png)
 
 Choose a provider before submitting the image. Matches open in another tab, keeping the original search in reach.
 
@@ -92,19 +80,19 @@ Choose a provider before submitting the image. Matches open in another tab, keep
 
 ### Inspect a result without leaving the search
 
-![Framebird viewer showing a meadow with a filmstrip of results from both boards](docs/viewer.png)
+![Framebird viewer showing a girl at a sunlit desk with her sleeping cat with a filmstrip of results from both boards](docs/viewer.png)
 
 Right-click a result and choose **Open viewer**. Scroll to zoom around the pointer, drag to pan and press **F11** for fullscreen. Use the filmstrip or arrow keys to move through nearby results.
 
-### Compare two boards side by side
+### Compare two images side by side
 
-![A Konachan landscape and a Safebooru sunset shown side by side in Compare mode](docs/compare.png)
+![Two cat illustrations shown side by side in Compare mode](docs/compare.png)
 
-Right-click another filmstrip thumbnail to compare it with the current image. Here, [Konachan #379126](https://konachan.net/post/show/379126) is on the left and [Safebooru #4014512](https://safebooru.org/index.php?page=post&s=view&id=4014512) is on the right. Choose **Wipe** to drag a divider across two versions of the same artwork.
+Right-click a second thumbnail in the filmstrip to put the images side by side. Comparing two versions of the same drawing? Choose **Wipe** and drag the divider to see where they differ.
 
-### Combine tags in 0.16.1
+### Combine tags in the 0.16.1 preview
 
-Type `landscape sky -rain` and press **Enter**. Space separates tags and **Tab** accepts a suggestion. Click a tag bubble to switch between including and excluding it, or click **×** to remove it. Press **Enter** to apply your changes.
+Type `cat sweater -snow` and press **Enter**. Space separates tags and **Tab** accepts a suggestion. Click a tag bubble to switch between including and excluding it, or click **×** to remove it. Press **Enter** to apply your changes.
 
 In a preview, **Shift-click** a tag to add it to your current search. Right-click for exclusion options. Each board applies its own tag limits.
 
