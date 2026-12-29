@@ -1,6 +1,6 @@
 # Framebird 0.17.0 · Linux desktop preview
 
-This build targets **x86-64 Linux with glibc 2.35 or newer**, such as Ubuntu 22.04 or newer and Debian 12 or newer. Use a graphical X11 or Wayland session with desktop keyboard libraries, system CA certificates and a file chooser portal. Alpine/musl and ARM are not targeted. The preview was tested on Ubuntu 24.04 under WSL 2 with X11 and nested Wayland. Native Linux desktop testing is pending. On WSLg, use the AppImage or AppRun launcher to select X11 when the default Wayland connection is unstable.
+Requires **x86-64 Linux**, glibc 2.35 or newer, and an X11 or Wayland desktop.
 
 ## Run the AppImage
 
@@ -33,12 +33,6 @@ The folder also includes a command-line client. For example, run
 3. Right-click an image to preview it. Choose **Open viewer** and use the filmstrip. Use **F11** for fullscreen and **Back** or **Esc** to return. The window close button dismisses an open viewer or preview first.
 4. Hover over a thumbnail to save it with the heart. Select multiple images and choose **to folder** to group them. Use **Like** to personalize For You. Favorites store bookmarks, so download files you want offline.
 5. Pick a download directory in Settings and select **Download selected** to save your picks.
-
-## Memory checks
-
-The packaged launchers default to two glibc allocation arenas and a 128 KiB trim threshold. Existing MALLOC_ARENA_MAX and MALLOC_TRIM_THRESHOLD_ settings take precedence. The bare binary uses system defaults.
-
-Run `cargo test --release --locked --bin framebird linux_thumbnail_churn -- --ignored --nocapture` for a synthetic 150-page thumbnail and software renderer test. The reported RSS is for the benchmark process, excluding the desktop window and network.
 
 ## Desktop integration
 

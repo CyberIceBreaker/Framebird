@@ -10,9 +10,9 @@
 [![Rust](https://img.shields.io/badge/built_with-Rust-995331)](#build-on-windows)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-087F79)](LICENSE)
 
-**Search several boorus and imageboards at once.**
+**Framebird is a fast, lightweight booru and imageboard browser and downloader for Windows and Linux.**
 
-Looking for a wallpaper you saw weeks ago? Start with the tags you remember. Framebird puts results from all your boards in one grid, so you can browse without juggling tabs. When two boards share the same file hash, you get one tile with links to both posts.
+Search multiple boards at once, browse the results in one grid, and download entire pages of images. Framebird can download up to eight files at a time and keeps memory use low as you scroll.
 
 [Windows and Linux downloads](https://github.com/CyberIceBreaker/Framebird/releases) · [Quick start](#quick-start) · [Visual tour](#visual-tour) · [Sources](#sources) · [Performance](#performance) · [Full guide](README.txt)
 
@@ -20,17 +20,22 @@ Looking for a wallpaper you saw weeks ago? Start with the tags you remember. Fra
 
 ![Safe-rated cat illustrations from Safebooru and Konachan in Framebird](docs/browse.png)
 
-## Why use Framebird?
+## Features
 
-- **Get specific.** Start with `cat`, add `sweater`, then use `-snow` to leave out snowy scenes. Click a tag bubble to change your mind.
-- **Follow a favorite artist.** Star a search and turn on **Watch**. Framebird checks for new posts every 30 minutes while it’s open. Use **Unviewed only** to pick up where you left off.
-- **Find an image you only have as a screenshot.** Press **Ctrl+Shift+B** to paste it, choose a provider and open the matches in another tab.
-- **Keep the version you like.** Compare two posts side by side, check the dimensions and save the file the board provides. Framebird skips re-encoding and can sort downloads into folders by artist or source.
-- **Draw with references close by.** Pin a window above your canvas or arrange several images on a reference board.
+- **Search multiple boards at once.** Pick your sites, enter your tags once, and start browsing as soon as the first results arrive.
+- **Download in bulk.** Select individual images or queue several pages at once. Choose how many files to download in parallel and sort them into folders by site, artist, or tag.
+- **Browse with low RAM usage.** Framebird keeps a limited number of results in memory as you scroll and compresses inactive tabs.
+- **Filter results.** Combine tags and ratings, exclude unwanted tags, or narrow your search by color, file type, and resolution.
+- **Find duplicates.** When boards report the same file hash, Framebird groups the posts into one tile with links to each source.
+- **Save images and searches.** Organize favorites into folders or watch a search for new posts.
+- **Search by image.** Paste a screenshot with **Ctrl+Shift+B** to look for matches.
 
 ## Quick start
 
-Find the Windows x64 ZIP on the [Releases page](https://github.com/CyberIceBreaker/Framebird/releases). Extract the complete archive and run **Framebird.exe**. The portable build is unsigned. Starting from the repository? [Build on Windows](#build-on-windows).
+[Download Framebird](https://github.com/CyberIceBreaker/Framebird/releases/latest) for your system.
+
+- **Windows x64** — Extract the ZIP and run **Framebird.exe**. The portable build is unsigned.
+- **Linux x86-64** — Make the AppImage executable and launch it, or extract the portable archive and run **AppRun**. [Linux guide](docs/linux.md)
 
 1. **Choose your boards.** Safebooru is on by default. Check Konachan in the sidebar and choose **Safe**. Each site sets its own ratings.
 2. **Try a search.** Press **Ctrl+L**, type `cat` and press **Enter**. Add a second tag if you want to narrow it down.
@@ -180,31 +185,10 @@ Use **Actions → Queue pages** for a batch. Settings lets you choose the folder
 
 ## Performance
 
-Framebird loads sources independently, so a slow site doesn’t hold back results from faster ones. Four workers fetch thumbnails while a separate worker handles the image you open. The grid keeps a rolling window of results, and eligible tabs compress their results after 90 seconds of inactivity.
+Results appear as each board responds. Framebird limits the images it keeps in memory and puts inactive tabs to sleep.
 
-| Local release-build test | Result |
-| --- | --- |
-| Fetch and decode 12 thumbnails with four workers | **306 ms median** across three runs |
-| Same workload with three workers | 407 ms median |
-| Compress 120 synthetic post records for a sleeping tab | 82,211 bytes to 1,302 bytes |
+## Privacy
 
-<details>
-<summary>How to reproduce these measurements</summary>
-
-The [thumbnail test](src/media.rs) serves the same 256 × 192 PNG from a local test server with a 100 ms delay per request. The four-worker runs took 306, 307 and 306 ms. The test measures fetching and decoding. It excludes search latency and drawing the grid. Live results depend on the source, connection and image size.
-
-The [sleeping tab test](src/workspace.rs) uses repetitive synthetic metadata and checks that the result vectors are released and the visible page is restored. The byte counts describe serialized records. Real tags and URLs vary, and total app memory includes textures, windows and other data.
-
-```powershell
-cargo test --release --locked --bin framebird thumbnail_batch_latency -- --ignored --nocapture
-cargo test --release --locked --bin framebird sleeping_tab_releases -- --nocapture
-```
-
-</details>
-
-## Privacy and memory
-
-- **Browsing** — Each source advances independently. The grid retains a rolling window of posts. Hover previews and thumbnails share a 32 MiB texture cache. The app also uses memory for the interface, decoded images, and active requests.
 - **Session restore** — Up to eight browse tabs and 120 posts per tab are saved locally. Reverse searches and clipboard images are excluded. Clear recent queries under **Search → Recent searches → Clear history**.
 - **Accounts** — Windows Credential Manager stores saved site credentials. Removing a source keeps its credentials. Use **More → Account → Forget saved account** to remove them.
 - **Network requests** — Enabled sources receive search queries. Reverse search sends a resized image or a public URL to the selected service. Interactive Yandex keeps local WebView2 site data.
@@ -221,12 +205,6 @@ cargo test --release --locked --bin framebird sleeping_tab_releases -- --nocaptu
 | **Wheel over tabs** | Scroll the tab strip | **Middle-click a tab** | Close that tab |
 
 </details>
-
-## Linux desktop preview
-
-Framebird now has a Linux x86-64 build for glibc-based systems. It shares the Windows interface and search engine. See the [Linux guide](docs/linux.md) for running the preview, building from source and checking desktop integration. Download the AppImage or portable archive from [Releases](https://github.com/CyberIceBreaker/Framebird/releases).
-
-On Linux, test startup with `xvfb-run -a python3 scripts/smoke-linux.py PATH_TO_EXTRACTED_FOLDER` after extracting the portable archive. This requires Xvfb, xauth and xwininfo. It uses a temporary profile.
 
 ## Build on Windows
 
