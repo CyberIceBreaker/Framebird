@@ -13,6 +13,7 @@
 /docs/*
 !/docs/linux.md
 !/docs/browse.png
+!/docs/favorites.png
 !/docs/viewer.png
 !/docs/viewer-controls.png
 !/docs/social-preview.png

@@ -44,6 +44,12 @@ Find the Windows x64 ZIP on the [Releases page](https://github.com/CyberIceBreak
 
 ## Visual tour
 
+### Keep a collection across boards
+
+![The Cozy cats folder in Favorites with images from two boards](docs/favorites.png)
+
+Use the checkboxes under your favorites to group several images at once. An image can belong to more than one folder. Deleting a folder keeps the images in **All images**.
+
 ### Find more of what you like
 
 ![For You with cats, cozy sweaters and pastel illustrations](docs/for-you.png)
@@ -81,7 +87,7 @@ Choose a provider before submitting the image. Matches open in another tab, keep
 
 ### Inspect a result without leaving the search
 
-![Framebird viewer showing a girl at a sunlit desk with her sleeping cat with a filmstrip of results from both boards](docs/viewer.png)
+![Framebird viewer showing a sunlit café scene above the filmstrip](docs/viewer.png)
 
 Right-click a result and choose **Open viewer**. Scroll to zoom around the pointer, drag to pan and press **F11** for fullscreen. Use the filmstrip or arrow keys to move through nearby results. **Back** returns to browsing. The main window’s close button dismisses an open image first.
 
@@ -91,7 +97,7 @@ Right-click a result and choose **Open viewer**. Scroll to zoom around the point
 
 ### Compare two images side by side
 
-![Two cat illustrations shown side by side in Compare mode](docs/compare.png)
+![Café and desk illustrations side by side in Compare mode](docs/compare.png)
 
 Right-click a second thumbnail in the filmstrip to put the images side by side. Comparing two versions of the same drawing? Choose **Wipe** and drag the divider to see where they differ.
 
