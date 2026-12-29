@@ -14,6 +14,7 @@
 !/docs/linux.md
 !/docs/browse.png
 !/docs/viewer.png
+!/docs/viewer-controls.png
 !/docs/social-preview.png
 !/docs/compare.png
 !/docs/for-you.png
@@ -30,6 +31,7 @@
 !/assets/framebird.png
 !/assets/framebird.svg
 !/assets/tags.txt
+!/assets/kinds[1345].txt
 
 # Never include local profiles, secrets, or runtime output.
 .env*

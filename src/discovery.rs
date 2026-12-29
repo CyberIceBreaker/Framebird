@@ -102,8 +102,7 @@ fn topics(s: &Settings) -> Vec<(String, u32)> {
 pub fn like(ui: &mut Ui, s: &mut Settings, p: &Post) -> bool {
     let key = p.key();
     let liked = s.likes.contains_key(&key);
-    if !ui
-        .selectable_label(liked, if liked { "Liked" } else { "Like" })
+    if !library::reaction(ui, liked, false)
         .on_hover_text("Use these tags for local recommendations")
         .clicked()
     {
@@ -379,11 +378,18 @@ impl App {
             ui.horizontal(|ui| {
                 for (col, (_, p)) in chunk.iter().enumerate() {
                     let (r, res) = ui.allocate_exact_size(vec2(138., 120.), Sense::click());
+                    #[cfg(test)]
+                    ui.ctx()
+                        .data_mut(|d| d.insert_temp(Id::new(("pick", row, col)), r.center()));
                     if ui.is_rect_visible(r) {
                         self.media.draw(ui, p, r, false, true);
                     }
+                    if self.library.hover(ui, &self.db, p, &res, r) {
+                        continue;
+                    }
                     if res
-                        .on_hover_text(format!("{} · Open preview", p.site))
+                        .on_hover_cursor(CursorIcon::PointingHand)
+                        .on_hover_text(format!("{} · Open viewer", p.site))
                         .clicked()
                     {
                         show = Some(row * cols + col);
@@ -392,23 +398,9 @@ impl App {
             });
         }
         if let Some(i) = show {
-            let raw = ranked
-                .into_iter()
-                .take(cols * 3)
-                .map(|(_, p)| p.clone())
-                .collect::<Vec<_>>();
-            self.generation += 1;
-            self.tabs.push(Tab {
-                generation: self.generation,
-                term: "For You".into(),
-                posts: raw.clone(),
-                raw,
-                preview: Some(i),
-                filter: filter.clone(),
-                ..Default::default()
-            });
-            self.tab = self.tabs.len() - 1;
-            self.view = 0;
+            self.viewer
+                .open_refs(ranked.into_iter().take(cols * 3).map(|(_, p)| p), i);
+            ui.ctx().request_repaint();
         }
     }
 }

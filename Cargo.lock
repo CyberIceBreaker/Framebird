@@ -1314,11 +1314,12 @@ dependencies = [
 
 [[package]]
 name = "framebird"
-version = "0.16.1"
+version = "0.17.0"
 dependencies = [
  "anyhow",
  "arboard",
  "base64 0.22.1",
+ "bytemuck",
  "crossbeam-channel",
  "directories",
  "egui",
@@ -1329,6 +1330,7 @@ dependencies = [
  "httpdate",
  "image",
  "keyring",
+ "libc",
  "md5",
  "open",
  "reqwest",
@@ -1339,9 +1341,11 @@ dependencies = [
  "scraper",
  "serde",
  "serde_json",
+ "softbuffer",
  "tempfile",
  "webview2-com",
  "windows",
+ "winit",
  "winresource",
 ]
 

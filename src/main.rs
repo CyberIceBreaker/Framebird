@@ -2,6 +2,11 @@
 mod discovery;
 mod health;
 mod icons;
+#[cfg(windows)]
+mod image_close;
+mod library;
+#[cfg(target_os = "linux")]
+mod linux;
 mod media;
 mod panels;
 mod reverse;
@@ -34,6 +39,7 @@ use appearance::{accent, primary, shell};
 #[derive(Default)]
 struct Tab {
     plain: bool,
+    chip_end: usize,
     sleep: Option<Vec<u8>>,
     idle: Option<std::time::Instant>,
     #[cfg(windows)]
@@ -97,11 +103,13 @@ struct App {
     reverse: reverse::SearchBox,
     suggestions: suggest::Suggestions,
     filters_open: bool,
+    closed_searches: std::collections::VecDeque<(String, Filter)>,
     focus_search: bool,
     icons: icons::Icons,
     log: std::collections::VecDeque<(String, bool)>,
     only_errors: bool,
     log_query: String,
+    library: library::Library,
     fav_query: String,
     find_fav: String,
     waiting: std::collections::VecDeque<PendingSearch>,
@@ -180,11 +188,13 @@ impl App {
             desk: Default::default(),
             suggestions,
             filters_open: false,
+            closed_searches: Default::default(),
             focus_search: false,
             icons,
             log: Default::default(),
             only_errors: false,
             log_query: String::new(),
+            library: Default::default(),
             fav_query: String::new(),
             find_fav: String::new(),
             waiting: Default::default(),
@@ -226,6 +236,9 @@ impl App {
         };
         if a.s.restore_tabs {
             a.restore_session();
+        }
+        for p in a.tabs.iter().flat_map(|t| &t.raw) {
+            a.suggestions.learn_kinds(p);
         }
         a.theme(ctx);
         a.schedule(ctx);
@@ -534,6 +547,7 @@ impl App {
                                 t.refresh(&self.s, &self.db);
                                 for p in &t.raw[previous..] {
                                     if t.visible(p, &self.s, &self.db) {
+                                        self.suggestions.learn_kinds(p);
                                         self.suggestions.learn(&p.tags, 5);
                                         self.suggestions.associate(&t.term, &p.tags);
                                     }
@@ -703,14 +717,38 @@ impl App {
             notify(run().unwrap_or_else(|e| e.to_string()), true);
         });
     }
+    fn reorder_tab(&mut self, from: usize, slot: usize) {
+        if from >= self.tabs.len() || slot > self.tabs.len() {
+            return;
+        }
+        let to = slot - usize::from(slot > from);
+        if from == to {
+            return;
+        }
+        let tab = self.tabs.remove(from);
+        self.tabs.insert(to, tab);
+        self.tab = if self.tab == from {
+            to
+        } else if from < self.tab && self.tab <= to {
+            self.tab - 1
+        } else if to <= self.tab && self.tab < from {
+            self.tab + 1
+        } else {
+            self.tab
+        };
+        self.shown_tab = None;
+    }
     fn tab_bar(&mut self, ui: &mut Ui) -> scroll_area::ScrollAreaOutput<()> {
         let mut remove = None;
+        let mut drop_at = None;
+        let drag_id = ui.make_persistent_id("dragging-search-tab");
+        let mut dragging = ui.data(|d| d.get_temp::<usize>(drag_id));
         let reveal = self.shown_tab != Some((self.tab, self.tabs.len())) || self.focus_search;
         self.shown_tab = Some((self.tab, self.tabs.len()));
         let output = ui
             .horizontal(|ui| {
                 let gap = ui.spacing().item_spacing.x;
-                let width = (ui.available_width() - gap - 30.).max(1.);
+                let width = (ui.available_width() - gap - 101.).max(1.);
                 let area = ui
                     .scope(|ui| {
                         ui.style_mut().always_scroll_the_only_direction = true;
@@ -720,23 +758,51 @@ impl App {
                             .id_salt("open-tabs")
                             .animated(false)
                             .max_width(width)
-                            .auto_shrink([false, true])
+                            .auto_shrink([true, true])
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
+                                    if dragging.is_some()
+                                        && let Some(pos) = ui.input(|i| i.pointer.hover_pos())
+                                    {
+                                        let clip = ui.clip_rect();
+                                        if clip.contains(pos)
+                                            && (pos.x < clip.left() + 24.
+                                                || pos.x > clip.right() - 24.)
+                                        {
+                                            ui.scroll_with_delta(vec2(
+                                                if pos.x < clip.center().x { 14. } else { -14. },
+                                                0.,
+                                            ));
+                                            ui.ctx().request_repaint();
+                                        }
+                                    }
                                     for (i, t) in self.tabs.iter().enumerate() {
                                         let title: String = if t.term.is_empty() {
                                             "Browse".into()
                                         } else {
                                             t.term.chars().take(22).collect()
                                         };
-                                        let button = ui.selectable_label(
-                                            self.tab == i,
-                                            if t.sleep.is_some() {
-                                                format!("zz  {title}")
-                                            } else {
-                                                title
-                                            },
-                                        );
+                                        let button = ui
+                                            .add(
+                                                Button::selectable(
+                                                    self.tab == i,
+                                                    if t.sleep.is_some() {
+                                                        format!("zz  {title}")
+                                                    } else {
+                                                        title
+                                                    },
+                                                )
+                                                .sense(Sense::click_and_drag()),
+                                            )
+                                            .on_hover_cursor(CursorIcon::Grab);
+                                        if button.drag_started() {
+                                            dragging = Some(i);
+                                            ui.data_mut(|d| d.insert_temp(drag_id, i));
+                                        }
+                                        #[cfg(test)]
+                                        ui.ctx().data_mut(|d| {
+                                            d.insert_temp(Id::new(("test tab", i)), button.rect)
+                                        });
                                         let mut bounds = button.rect;
                                         if button.clicked() {
                                             self.tab = i;
@@ -747,6 +813,41 @@ impl App {
                                             bounds = bounds.union(close.rect);
                                             if close.clicked() || button.middle_clicked() {
                                                 remove = Some(i);
+                                            }
+                                        }
+                                        if let Some(from) = dragging
+                                            && let Some(pos) =
+                                                ui.input(|i| i.pointer.interact_pos())
+                                        {
+                                            ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+                                            if i == from {
+                                                ui.painter().rect_stroke(
+                                                    bounds,
+                                                    3.,
+                                                    Stroke::new(1_f32, accent(ui)),
+                                                    StrokeKind::Inside,
+                                                );
+                                            }
+                                            if bounds.y_range().expand(12.).contains(pos.y)
+                                                && (bounds
+                                                    .x_range()
+                                                    .expand(gap * 0.5)
+                                                    .contains(pos.x)
+                                                    || (i == 0 && pos.x < bounds.left())
+                                                    || (i + 1 == self.tabs.len()
+                                                        && pos.x > bounds.right()))
+                                            {
+                                                let after = pos.x > bounds.center().x;
+                                                drop_at = Some((from, i + usize::from(after)));
+                                                ui.painter().vline(
+                                                    if after {
+                                                        bounds.right() + 2.
+                                                    } else {
+                                                        bounds.left() + 1.
+                                                    },
+                                                    bounds.y_range(),
+                                                    Stroke::new(3_f32, accent(ui)),
+                                                );
                                             }
                                         }
                                         if self.tab == i {
@@ -765,7 +866,10 @@ impl App {
                     })
                     .inner;
                 if ui
-                    .add_sized([28., 24.], Button::new("+"))
+                    .add_sized(
+                        [96., 32.],
+                        Button::new(RichText::new("+  New tab").strong().color(accent(ui))),
+                    )
                     .on_hover_text("New search tab (Ctrl+T)")
                     .clicked()
                 {
@@ -776,8 +880,17 @@ impl App {
                 area
             })
             .inner;
-        if let Some(i) = remove {
-            self.close_tab(i);
+        if remove.is_some() || ui.input(|i| !i.pointer.primary_down() || i.key_pressed(Key::Escape))
+        {
+            ui.data_mut(|d| d.remove::<usize>(drag_id));
+            if let Some(i) = remove {
+                self.close_tab(i);
+            } else if let Some((from, slot)) = drop_at
+                && ui.input(|i| i.pointer.primary_released() && !i.key_pressed(Key::Escape))
+            {
+                self.reorder_tab(from, slot);
+                ui.ctx().request_repaint();
+            }
         }
         output
     }
@@ -823,7 +936,9 @@ impl App {
         let mut queue = vec![];
         let t = &mut self.tabs[self.tab];
         ui.horizontal(|ui| {
-            ui.spacing_mut().interact_size.y = 32.;
+            ui.spacing_mut().interact_size.y = 38.;
+            ui.set_min_height(38.);
+            self.suggestions.set_feed(&self.s.boards);
             let edit = chips::field(
                 ui,
                 t,
@@ -838,6 +953,7 @@ impl App {
             {
                 match arboard::Clipboard::new().and_then(|mut c| c.get_text()) {
                     Ok(text) => {
+                        t.chip_end = 0;
                         t.query = text.split_whitespace().collect::<Vec<_>>().join(" ");
                         let mut state = TextEdit::load_state(ui.ctx(), edit.id).unwrap_or_default();
                         state.cursor.set_char_range(Some(text::CCursorRange::one(
@@ -876,7 +992,7 @@ impl App {
                 || t.filter.min_width > 0
                 || t.filter.min_height > 0;
             if ui
-                .add_sized([70., 32.], Button::selectable(active, "Filters"))
+                .add_sized([70., 38.], Button::selectable(active, "Filters"))
                 .clicked()
             {
                 self.filters_open = !self.filters_open
@@ -923,15 +1039,6 @@ impl App {
                         Err(e) => self.status = e.to_string(),
                     }
                 }
-            });
-        }
-        if self.filters_open {
-            ui.horizontal_wrapped(|ui| {
-                ui.add(TextEdit::singleline(&mut t.auto_tags).hint_text("Match any tag"));
-                ui.add_enabled(
-                    !t.auto_tags.trim().is_empty(),
-                    Checkbox::new(&mut t.auto_enabled, "Auto-download matches"),
-                );
             });
         }
         ui.separator();
@@ -1091,7 +1198,10 @@ impl App {
                                 }
                             });
                         }
-                        if count > 0
+                        if count > 0 {
+                            self.library.bulk(ui, &self.db, t, &mut self.status);
+                        }
+                        if t.selection_count() > 0
                             && t.reverse.is_none()
                             && ui
                                 .button(format!("{count} selected  ×"))
@@ -1146,12 +1256,12 @@ impl App {
                     ui.label("No matching posts. Check your tags, filters and source settings.");
                 }
             }
-            let gap = 8.;
+            let gap = 5.;
             let cols = ((ui.available_width() - 16.) / (self.s.tile + gap))
                 .floor()
                 .max(1.) as usize;
             let width = ((ui.available_width() - 16.) / cols as f32 - gap).min(320.);
-            let height = width * 0.84 + 26.;
+            let height = width * 0.94;
             let stride = height + ui.spacing().item_spacing.y;
             let mut grid = ScrollArea::vertical()
                 .max_height((footer.top() - ui.cursor().top() - 4.).max(1.))
@@ -1175,7 +1285,9 @@ impl App {
                                 ui.allocate_exact_size(vec2(width, height), Sense::click());
                             let selected = t.selected.contains(&i);
                             let mut image = rect;
-                            image.max.y -= 26.;
+                            if !self.s.fill_tiles {
+                                image.max.y -= 26.;
+                            }
                             ui.painter()
                                 .rect_filled(image, 0., ui.visuals().extreme_bg_color);
                             if p.thumb.is_empty() && !p.match_info.is_empty() && p.url.is_empty() {
@@ -1191,7 +1303,8 @@ impl App {
                             }
                             if p.duplicate_sources.len() > 1 {
                                 let badge = Rect::from_min_size(
-                                    image.left_bottom() + vec2(6., -27.),
+                                    image.left_bottom()
+                                        + vec2(6., if self.s.fill_tiles { -51. } else { -27. }),
                                     vec2(79., 21.),
                                 );
                                 ui.painter().rect_filled(badge, 3., shell(ui));
@@ -1234,11 +1347,17 @@ impl App {
                                     ));
                                 }
                             }
+                            if self.s.fill_tiles {
+                                let mut strip = rect;
+                                strip.min.y = strip.max.y - 25.;
+                                ui.painter()
+                                    .rect_filled(strip, 0., Color32::from_black_alpha(175));
+                            }
                             self.icons.paint(
                                 ui,
                                 &p.site,
                                 Rect::from_min_size(
-                                    rect.left_bottom() + vec2(0., -20.),
+                                    rect.left_bottom() + vec2(5., -20.),
                                     vec2(14., 14.),
                                 ),
                             );
@@ -1254,7 +1373,7 @@ impl App {
                                 format!("#{}", p.id.chars().take(10).collect::<String>())
                             };
                             let right = ui.painter().with_clip_rect(rect).text(
-                                rect.right_bottom() - vec2(1., 13.),
+                                rect.right_bottom() - vec2(5., 13.),
                                 Align2::RIGHT_CENTER,
                                 meta,
                                 FontId::proportional(12.),
@@ -1263,19 +1382,27 @@ impl App {
                             let mut label = rect;
                             label.max.x = right.left() - 4.;
                             ui.painter().with_clip_rect(label).text(
-                                rect.left_bottom() + vec2(19., -13.),
+                                rect.left_bottom() + vec2(23., -13.),
                                 Align2::LEFT_CENTER,
                                 &p.site,
                                 FontId::proportional(12.),
                                 ui.visuals().text_color(),
                             );
+                            #[cfg(test)]
+                            if i == 0 {
+                                ui.ctx()
+                                    .data_mut(|d| d.insert_temp(Id::new("first tile"), image));
+                            }
+                            if self.library.hover(ui, &self.db, p, &r, image) {
+                                continue;
+                            }
                             if (r.hovered() || ui.rect_contains_pointer(image))
                                 && (!p.thumb.is_empty()
                                     || !p.url.is_empty()
                                     || !p.sample.is_empty())
                             {
                                 let button = Rect::from_min_size(
-                                    image.right_top() + vec2(-80., 6.),
+                                    image.right_top() + vec2(-80., 40.),
                                     vec2(74., 25.),
                                 );
                                 let find = ui
@@ -1368,10 +1495,11 @@ impl App {
                 && !scanning;
         }
         if let Some(mut i) = t.preview {
-            if ui.input(|input| input.key_pressed(Key::ArrowRight)) {
+            let menu_open = Popup::is_any_open(ui.ctx());
+            if !menu_open && ui.input(|input| input.key_pressed(Key::ArrowRight)) {
                 i = (i + 1) % t.posts.len()
             }
-            if ui.input(|input| input.key_pressed(Key::ArrowLeft)) {
+            if !menu_open && ui.input(|input| input.key_pressed(Key::ArrowLeft)) {
                 i = (i + t.posts.len() - 1) % t.posts.len()
             }
             t.preview = Some(i);
@@ -1392,7 +1520,8 @@ impl App {
                     );
                     self.media.draw(ui, p, rect, true,false);
 ui.horizontal_wrapped(|ui|{
- if primary(ui,"Open viewer").clicked(){self.viewer.open(&t.posts,i);}
+ if primary(ui,"Open viewer").clicked(){self.viewer.open(&t.posts,i);t.preview=None;}
+ self.library.controls(ui,&self.db,p);
  self.dirty|=discovery::like(ui,&mut self.s,p);
  if let Some(colors)=self.media.colors(p,true){match_color=viewer::swatches(ui,colors);}
 });
@@ -1413,7 +1542,7 @@ ui.horizontal_wrapped(|ui|{
                         if t.reverse.is_some() && p.quality=="IQDB preview" && p.id.bytes().all(|c|c.is_ascii_digit())
                             && let Some(board)=self.s.boards.iter().find(|b|b.name==p.site && matches!(b.kind.as_str(),"dan"|"moe"|"dapi"|"Moebooru"|"Sankaku"))
                             && ui.button("Load board post").clicked(){lookup=Some((board.clone(),p.id.clone()));}
-                        if !p.link.is_empty() && ui.button("Source").clicked()
+                        if !p.link.is_empty() && ui.button(if ui.ctx().content_rect().width()<900.{"↗"}else{"↗  Source"}).on_hover_text("Open source").clicked()
                             && let Err(e) = open::that(&p.link)
                         {
                             self.status = e.to_string()
@@ -1473,7 +1602,7 @@ let idx=self.s.favorites.iter().position(|v|v==tag);
                 self.filters_open = true;
             }
             if !show
-                || ui.input(|i| i.key_pressed(Key::Escape))
+                || !menu_open && ui.input(|i| i.key_pressed(Key::Escape))
                 || (!ui.ctx().egui_wants_keyboard_input()
                     && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Space)))
             {
@@ -1768,6 +1897,16 @@ let idx=self.s.favorites.iter().position(|v|v==tag);
     }
 }
 impl App {
+    fn image_open(&self) -> bool {
+        self.viewer.active || (self.view == 0 && self.tabs[self.tab].preview.is_some())
+    }
+    fn dismiss_image(&mut self, ctx: &Context) {
+        if self.viewer.active {
+            self.viewer.close(ctx);
+        } else if self.view == 0 {
+            self.tabs[self.tab].preview = None;
+        }
+    }
     fn update(&mut self, root: &mut Ui) {
         let ctx = &root.ctx().clone();
         self.poll(ctx);
@@ -1779,8 +1918,32 @@ impl App {
                     w.present(false);
                 }
             }
-            CentralPanel::default()
-                .show_inside(root, |ui| self.viewer.show(ui, &mut self.media, &self.c));
+            let mut download = None;
+            CentralPanel::default().show_inside(root, |ui| {
+                self.viewer.show(ui, &mut self.media, &self.c, |ui, p| {
+                    self.library.controls(ui, &self.db, p);
+                    self.dirty |= discovery::like(ui, &mut self.s, p);
+                    if p.downloadable() && viewer::download_button(ui).clicked() {
+                        download = Some(p.clone());
+                    }
+                    if !p.link.is_empty()
+                        && ui
+                            .button(if ui.ctx().content_rect().width() < 900. {
+                                "↗"
+                            } else {
+                                "↗  Source"
+                            })
+                            .on_hover_text("Open source")
+                            .clicked()
+                        && let Err(e) = open::that(&p.link)
+                    {
+                        self.status = e.to_string();
+                    }
+                })
+            });
+            if let Some(p) = download {
+                self.queue(ctx, vec![p]);
+            }
             return;
         }
         if self.tabs[self.tab].preview.is_none() {
@@ -1823,7 +1986,7 @@ impl App {
         Panel::left("nav")
             .resizable(false)
             .frame(frame)
-            .exact_size(208.)
+            .exact_size(if self.s.compact_nav { 60. } else { 208. })
             .show_inside(root, |ui| self.sidebar(ui));
         CentralPanel::default().show_inside(root, |ui| match self.view {
             0 => self.browse(ui),
@@ -1887,11 +2050,21 @@ impl App {
         }
     }
 }
+#[cfg(not(target_os = "linux"))]
 struct WindowState(Result<App>);
+#[cfg(not(target_os = "linux"))]
 impl egui_software_backend::App for WindowState {
     fn ui(&mut self, ui: &mut Ui, _: &mut egui_software_backend::SoftwareBackend) {
         match &mut self.0 {
-            Ok(a) => a.update(ui),
+            Ok(a) => {
+                #[cfg(windows)]
+                if image_close::take_request() {
+                    a.dismiss_image(ui.ctx());
+                }
+                a.update(ui);
+                #[cfg(windows)]
+                image_close::watch(ui.ctx(), a.image_open());
+            }
             Err(e) => {
                 CentralPanel::default().show_inside(ui, |ui| {
                     ui.heading("Framebird could not start");
@@ -1919,6 +2092,11 @@ fn main() -> Result<(), String> {
             rgba: icon.into_raw(),
         })))
         .title(Some("Framebird".into()));
+    #[cfg(target_os = "linux")]
+    {
+        linux::run(settings.viewport_builder)
+    }
+    #[cfg(not(target_os = "linux"))]
     egui_software_backend::run_app_with_software_backend(settings, |ctx| {
         WindowState(App::new(&ctx))
     })
@@ -1972,6 +2150,114 @@ mod tests {
         }
     }
     #[test]
+    fn pick_opens_in_place() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = Context::default();
+        let mut a = App::with_profile(&ctx, temp.path()).unwrap();
+        a.view = 6;
+        a.s.interests.push("sky".into());
+        for id in ["1", "2"] {
+            a.tabs[0].posts.push(Post {
+                id: id.into(),
+                site: "Fixture".into(),
+                tags: "sky".into(),
+                rating: "g".into(),
+                ..Default::default()
+            });
+        }
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let pos = ctx
+            .data(|d| d.get_temp::<Pos2>(Id::new(("pick", 0usize, 1usize))))
+            .unwrap();
+        click(&ctx, &mut a, pos);
+        frame(&ctx, &mut a, vec![]);
+        assert!(
+            a.viewer.active,
+            "view {}, tabs {}, preview {:?}",
+            a.view,
+            a.tabs.len(),
+            a.tabs[a.tab].preview
+        );
+        let star = ctx
+            .data(|d| d.get_temp::<Pos2>(Id::new("favorite-button")))
+            .unwrap();
+        click(&ctx, &mut a, star);
+        assert_eq!(
+            a.db.query_row("SELECT k FROM image_favorites", [], |r| r
+                .get::<_, String>(0))
+                .unwrap(),
+            "Fixture:2"
+        );
+        assert!(a.s.likes.is_empty());
+        frame(&ctx, &mut a, vec![]);
+        let folder = ctx
+            .data(|d| d.get_temp::<Pos2>(Id::new("folder-button")))
+            .unwrap();
+        click(&ctx, &mut a, folder);
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let input = ctx
+            .data(|d| d.get_temp::<Pos2>(Id::new("folder-input")))
+            .unwrap();
+        click(&ctx, &mut a, input);
+        assert!(Popup::is_any_open(&ctx));
+        frame(&ctx, &mut a, vec![Input::Text("Skes".into())]);
+        assert_eq!(a.library.draft, "Skes");
+        frame(&ctx, &mut a, vec![key(Key::ArrowLeft)]);
+        frame(&ctx, &mut a, vec![key(Key::ArrowLeft)]);
+        frame(&ctx, &mut a, vec![Input::Text("i".into())]);
+        assert_eq!(a.library.draft, "Skies");
+        frame(&ctx, &mut a, vec![key(Key::Enter)]);
+        assert_eq!(
+            a.db.query_row(
+                "SELECT k FROM image_members WHERE folder='Skies'",
+                [],
+                |r| r.get::<_, String>(0)
+            )
+            .unwrap(),
+            "Fixture:2"
+        );
+        if Popup::is_any_open(&ctx) {
+            frame(&ctx, &mut a, vec![key(Key::Escape)]);
+            frame(&ctx, &mut a, vec![]);
+        }
+        frame(&ctx, &mut a, vec![key(Key::Escape)]);
+        assert!(!a.viewer.active);
+        assert_eq!((a.view, a.tabs.len()), (6, 1));
+        a.view = 4;
+        a.tabs[0].filter.rating = "safe".into();
+        frame(&ctx, &mut a, vec![]);
+        assert!(
+            ctx.data(|d| d.get_temp::<Pos2>(Id::new(("bookmark", 0usize, 0usize))))
+                .is_none()
+        );
+        a.tabs[0].filter.rating = "general".into();
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let rect = ctx
+            .data(|d| d.get_temp::<Pos2>(Id::new(("bookmark", 0usize, 0usize))))
+            .unwrap();
+        click(&ctx, &mut a, rect);
+        assert!(a.viewer.active);
+        frame(&ctx, &mut a, vec![]);
+        let star = ctx
+            .data(|d| d.get_temp::<Pos2>(Id::new("favorite-button")))
+            .unwrap();
+        click(&ctx, &mut a, star);
+        assert_eq!(
+            a.db.query_row("SELECT COUNT(*) FROM image_favorites", [], |r| r
+                .get::<_, usize>(0))
+                .unwrap(),
+            0
+        );
+        frame(&ctx, &mut a, vec![key(Key::Escape)]);
+        assert_eq!(a.view, 4);
+    }
+    #[test]
     fn submitted_bubbles_toggle_remove_and_accept_more_tags() {
         let temp = tempfile::tempdir().unwrap();
         let ctx = Context::default();
@@ -1989,7 +2275,8 @@ mod tests {
         frame(&ctx, &mut a, vec![Input::Text("sunset ".into())]);
         assert_eq!(a.tabs[0].query, "mountain sunset ");
         frame(&ctx, &mut a, vec![key(Key::Backspace)]);
-        assert_eq!(a.tabs[0].query.trim(), "mountain");
+        assert_eq!(a.tabs[0].query, "mountain sunset");
+        assert_eq!(a.tabs[0].chip_end, "mountain ".len());
         assert_eq!(a.inflight, 0);
     }
     #[test]
@@ -2249,6 +2536,103 @@ mod tests {
         }
     }
     #[test]
+    fn drag_preserves_active_search_and_order() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = Context::default();
+        let mut a = App::with_profile(&ctx, temp.path()).unwrap();
+        a.tabs = (0..3)
+            .map(|i| Tab {
+                term: format!("search_{i}"),
+                ..Default::default()
+            })
+            .collect();
+        a.tab = 1;
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let rect = |i: usize| {
+            ctx.data(|d| d.get_temp::<Rect>(Id::new(("test tab", i))))
+                .unwrap()
+        };
+        let start = rect(0).center();
+        let end = rect(2).right_center() - vec2(3., 0.);
+        let press = |pos, pressed| Input::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        frame(
+            &ctx,
+            &mut a,
+            vec![Input::PointerMoved(start), press(start, true)],
+        );
+        frame(&ctx, &mut a, vec![Input::PointerMoved(end)]);
+        frame(&ctx, &mut a, vec![press(end, false)]);
+        assert_eq!(a.tabs[2].term, "search_0");
+        assert_eq!(a.tabs[a.tab].term, "search_1");
+        a.reorder_tab(2, 0);
+        assert_eq!(a.tab, 1);
+    }
+    #[test]
+    fn phrase_stays_editable_until_tab_completion() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = Context::default();
+        let mut a = App::with_profile(&ctx, temp.path()).unwrap();
+        frame(&ctx, &mut a, vec![]);
+        click(&ctx, &mut a, pos2(255., 94.));
+        for text in ["hunter", " ", "x", " ", "hunter"] {
+            frame(&ctx, &mut a, vec![Input::Text(text.into())]);
+            frame(&ctx, &mut a, vec![]);
+            assert_eq!(a.tabs[0].chip_end, 0);
+        }
+        assert_eq!(a.tabs[0].query, "hunter x hunter");
+        frame(&ctx, &mut a, vec![key(Key::Tab)]);
+        assert_eq!(a.tabs[0].query, "hunter_x_hunter ");
+        assert_eq!(a.tabs[0].chip_end, a.tabs[0].query.len());
+        frame(&ctx, &mut a, vec![Input::Text("blue hair".into())]);
+        frame(&ctx, &mut a, vec![key(Key::Tab)]);
+        assert_eq!(a.tabs[0].query, "hunter_x_hunter blue_hair ");
+        frame(&ctx, &mut a, vec![key(Key::Backspace)]);
+        assert_eq!(a.tabs[0].query, "hunter_x_hunter ");
+    }
+    #[test]
+    fn searched_tab_only_offers_its_own_results() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = Context::default();
+        let mut a = App::with_profile(&ctx, temp.path()).unwrap();
+        a.tabs[0].term = "sky".into();
+        a.tabs[0].query = "sky".into();
+        a.tabs[0].generation = 1;
+        frame(&ctx, &mut a, vec![]);
+        click(&ctx, &mut a, pos2(405., 94.));
+        assert!(a.suggestions.bounds.is_none());
+        for tags in ["sky aurora clouds", "sky aurora"] {
+            a.tabs[0].posts.push(Post {
+                tags: tags.into(),
+                ..Default::default()
+            });
+        }
+        frame(&ctx, &mut a, vec![]);
+        assert!(a.suggestions.bounds.is_some());
+        frame(&ctx, &mut a, vec![key(Key::Tab)]);
+        assert_eq!(a.tabs[0].query, "sky aurora ");
+    }
+    #[test]
+    fn click_opens_tag_list_without_submitting() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = Context::default();
+        let mut a = App::with_profile(&ctx, temp.path()).unwrap();
+        frame(&ctx, &mut a, vec![]);
+        click(&ctx, &mut a, pos2(255., 94.));
+        frame(&ctx, &mut a, vec![]);
+        assert!(a.suggestions.bounds.is_some());
+        frame(&ctx, &mut a, vec![key(Key::Tab)]);
+        assert_eq!(a.tabs[0].query, "landscape ");
+        assert!(a.suggestions.bounds.is_none());
+        assert_eq!(a.inflight, 0);
+    }
+    #[test]
     fn wheel_scrolls_overflow_tabs_and_active_tab_is_revealed() {
         let temp = tempfile::tempdir().unwrap();
         let ctx = Context::default();
@@ -2398,6 +2782,142 @@ mod tests {
         assert!(a.tabs[0].stream.boards.is_empty());
         assert_eq!(a.tabs[0].posts.len(), 40);
         assert!(a.waiting.is_empty());
+    }
+    #[test]
+    fn reopen_search_keeps_ratings_without_retaining_posts() {
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = Context::default();
+        let mut a = App::with_profile(&ctx, dir.path()).unwrap();
+        a.inflight = SEARCH_SLOTS;
+        for n in 0..12 {
+            a.tabs[0].term = format!("cat{n}");
+            a.tabs[0].filter.rating = "general,sensitive".into();
+            a.close_tab(0);
+        }
+        assert_eq!(a.closed_searches.len(), 8);
+        let mut shortcut = key(Key::T);
+        if let Input::Key { modifiers, .. } = &mut shortcut {
+            *modifiers = Modifiers::COMMAND | Modifiers::SHIFT;
+        }
+        frame(&ctx, &mut a, vec![shortcut]);
+        assert_eq!(a.tabs[a.tab].query, "cat11");
+        assert_eq!(a.tabs[a.tab].filter.rating, "general,sensitive");
+    }
+    #[test]
+    fn mixed_ratings_keep_both_groups_and_page_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = Context::default();
+        let mut a = App::with_profile(&ctx, dir.path()).unwrap();
+        a.inflight = SEARCH_SLOTS;
+        for b in &mut a.s.boards {
+            b.enabled = b.name == "Danbooru";
+        }
+        a.tabs[0].query = "cat sweater".into();
+        a.tabs[0].filter.rating = "general,sensitive".into();
+        a.search(&ctx, 1);
+        for page in 1..=3 {
+            assert_eq!(a.waiting.len(), 1);
+            let job = a.waiting.pop_front().unwrap();
+            assert_eq!(job.query, "cat sweater");
+            assert_eq!(job.page, page);
+            let rows = ["g", "sensitive", "q", "e", "", "safe"]
+                .into_iter()
+                .map(|rating| Post {
+                    site: job.board.name.clone(),
+                    id: format!("{page}-{rating}"),
+                    rating: rating.into(),
+                    ..Default::default()
+                })
+                .collect();
+            a.inflight += 1;
+            a.tabs[0].stream.last_load = None;
+            a.tx.send(Event::Search(
+                job.generation,
+                job.board.name,
+                Ok(rows),
+                Default::default(),
+                Continuation::default(),
+            ))
+            .unwrap();
+            frame(&ctx, &mut a, vec![]);
+        }
+        assert_eq!(a.tabs[0].posts.len(), 6);
+        assert!(
+            a.tabs[0]
+                .posts
+                .iter()
+                .all(|p| matches!(p.rating.as_str(), "g" | "sensitive"))
+        );
+        drop(a);
+        let a = App::with_profile(&ctx, dir.path()).unwrap();
+        assert_eq!(a.tabs[0].filter.rating, "general,sensitive");
+    }
+    #[test]
+    fn harbor_layouts_render_with_filters() {
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = Context::default();
+        let mut a = App::with_profile(&ctx, dir.path()).unwrap();
+        let t = &mut a.tabs[0];
+        t.generation = 1;
+        t.page = 1;
+        t.term = "hatsune_miku vocaloid blue_hair -rain".into();
+        t.query = t.term.clone();
+        t.filter.rating = "general,sensitive".into();
+        t.raw = vec![Post {
+            site: "Danbooru".into(),
+            id: "1".into(),
+            rating: "g".into(),
+            tags: "cat indoors".into(),
+            character: "demo_character".into(),
+            artist: "demo_artist".into(),
+            ..Default::default()
+        }];
+        t.posts = t.raw.clone();
+        a.suggestions.learn_kinds(&t.raw[0]);
+        assert_eq!(a.suggestions.style("demo_character", true).0, "Character");
+        assert_eq!(a.suggestions.style("demo_artist", true).0, "Artist");
+        let mut renderer = egui_software_backend::EguiSoftwareRender::new(
+            egui_software_backend::ColorFieldOrder::Rgba,
+        );
+        for compact in [false, true] {
+            a.s.compact_nav = compact;
+            for filters in [false, true] {
+                a.filters_open = filters;
+                for _ in 0..3 {
+                    let out = ctx.run_ui(
+                        RawInput {
+                            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1120., 760.))),
+                            ..Default::default()
+                        },
+                        |ui| a.update(ui),
+                    );
+                    let jobs = ctx.tessellate(out.shapes, out.pixels_per_point);
+                    let mut buf = vec![[0u8; 4]; 1120 * 760];
+                    renderer.render(
+                        &mut egui_software_backend::BufferMutRef::new(&mut buf, 1120, 760),
+                        &jobs,
+                        &out.textures_delta,
+                        out.pixels_per_point,
+                    );
+                    if let Some(dir) = std::env::var_os("FRAMEBIRD_LAYOUT_DIR") {
+                        image::save_buffer(
+                            std::path::PathBuf::from(dir)
+                                .join(format!("layout-{compact}-{filters}.png")),
+                            buf.as_flattened(),
+                            1120,
+                            760,
+                            image::ColorType::Rgba8,
+                        )
+                        .unwrap();
+                    }
+                }
+                assert_eq!(
+                    a.tabs[0].posts.len(),
+                    1,
+                    "compact={compact} filters={filters}"
+                );
+            }
+        }
     }
     #[test]
     fn sparse_rating_keeps_loading_without_scrolling_and_resets_cleanly() {
@@ -2561,6 +3081,161 @@ mod tests {
     }
 
     #[test]
+    fn viewer_toolbar_layout() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = Context::default();
+        let mut app = App::with_profile(&ctx, temp.path()).unwrap();
+        let p = Post {
+            site: "Test".into(),
+            id: "2".into(),
+            url: "invalid:fixture".into(),
+            link: "invalid:fixture".into(),
+            tags: "sky".into(),
+            ..Default::default()
+        };
+        app.viewer.open(&[p.clone(), p], 0);
+        let mut renderer = egui_software_backend::EguiSoftwareRender::new(
+            egui_software_backend::ColorFieldOrder::Rgba,
+        );
+        for width in [760, 1240] {
+            for _ in 0..3 {
+                let out = ctx.run_ui(
+                    RawInput {
+                        screen_rect: Some(Rect::from_min_size(
+                            Pos2::ZERO,
+                            vec2(width as f32, 520.),
+                        )),
+                        ..Default::default()
+                    },
+                    |ui| app.update(ui),
+                );
+                for clipped in &out.shapes {
+                    if let epaint::Shape::Text(label) = &clipped.shape
+                        && label.pos.y < 125.
+                    {
+                        assert!(
+                            label.pos.x + label.galley.size().x <= width as f32,
+                            "{}",
+                            label.galley.text()
+                        );
+                    }
+                }
+                if let Some(dir) = std::env::var_os("FRAMEBIRD_LAYOUT_DIR") {
+                    let mut buf = vec![[0u8; 4]; width * 520];
+                    let jobs = ctx.tessellate(out.shapes, out.pixels_per_point);
+                    renderer.render(
+                        &mut egui_software_backend::BufferMutRef::new(&mut buf, width, 520),
+                        &jobs,
+                        &out.textures_delta,
+                        out.pixels_per_point,
+                    );
+                    image::save_buffer(
+                        std::path::PathBuf::from(dir).join(format!("viewer-{width}.png")),
+                        buf[..width * 120].as_flattened(),
+                        width as u32,
+                        120,
+                        image::ColorType::Rgba8,
+                    )
+                    .unwrap();
+                }
+            }
+        }
+    }
+    #[test]
+    fn heart_bulk_and_back() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = Context::default();
+        let mut a = App::with_profile(&ctx, temp.path()).unwrap();
+        let t = &mut a.tabs[0];
+        t.generation = 1;
+        t.page = 1;
+        for id in ["1", "2", "3"] {
+            t.posts.push(Post {
+                site: "Test".into(),
+                id: id.into(),
+                url: "invalid:fixture".into(),
+                ..Default::default()
+            });
+        }
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let tile = ctx
+            .data(|d| d.get_temp::<Rect>(Id::new("first tile")))
+            .unwrap();
+        let heart = tile.right_top() + vec2(-21., 21.);
+        for expected in [1, 0] {
+            click(&ctx, &mut a, heart);
+            assert_eq!(
+                a.db.query_row("SELECT count(*) FROM image_favorites", [], |r| r
+                    .get::<_, usize>(0))
+                    .unwrap(),
+                expected
+            );
+            assert_eq!(a.tabs[0].selection_count(), 0);
+            assert!(a.tabs[0].preview.is_none());
+        }
+        click(&ctx, &mut a, tile.center());
+        click(&ctx, &mut a, tile.center() + vec2(tile.width() + 5., 0.));
+        assert_eq!(a.tabs[0].selection_count(), 2);
+        a.tabs[0].stream.held.insert(
+            "Test:4".into(),
+            Post {
+                site: "Test".into(),
+                id: "4".into(),
+                ..Default::default()
+            },
+        );
+        for _ in 0..2 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let point = |id| ctx.data(|d| d.get_temp::<Pos2>(Id::new(id))).unwrap();
+        click(&ctx, &mut a, point("bulk-button"));
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        click(&ctx, &mut a, point("bulk-input"));
+        frame(&ctx, &mut a, vec![Input::Text("Art".into())]);
+        frame(&ctx, &mut a, vec![key(Key::Enter)]);
+        assert_eq!(a.db.query_row("SELECT count(*) FROM image_members WHERE folder='Art' AND k IN ('Test:1','Test:2','Test:4')",[],|r|r.get::<_,usize>(0)).unwrap(),3);
+        assert_eq!(a.tabs[0].selection_count(), 0);
+        a.view = 4;
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        for col in 0..2usize {
+            let check = ctx
+                .data(|d| d.get_temp::<Pos2>(Id::new(("check", 0usize, col))))
+                .unwrap();
+            click(&ctx, &mut a, check);
+            for _ in 0..2 {
+                frame(&ctx, &mut a, vec![]);
+            }
+        }
+        click(&ctx, &mut a, point("bulk-button"));
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        click(&ctx, &mut a, point("bulk-input"));
+        frame(&ctx, &mut a, vec![Input::Text("Stars".into())]);
+        frame(&ctx, &mut a, vec![key(Key::Enter)]);
+        assert_eq!(
+            a.db.query_row(
+                "SELECT count(*) FROM image_members WHERE folder='Stars'",
+                [],
+                |r| r.get::<_, usize>(0)
+            )
+            .unwrap(),
+            2
+        );
+        a.viewer.open(&a.tabs[0].posts, 0);
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        click(&ctx, &mut a, point("viewer-back"));
+        assert!(!a.viewer.active);
+    }
+    #[test]
     fn reverse_hover_and_return_to_original_tab() {
         let temp = tempfile::tempdir().unwrap();
         let ctx = Context::default();
@@ -2575,7 +3250,10 @@ mod tests {
         a.tabs[0].page = 1;
         a.tabs[0].generation = 1;
         frame(&ctx, &mut a, vec![]);
-        let pos = pos2(384., 185.);
+        let image = ctx
+            .data(|d| d.get_temp::<Rect>(Id::new("first tile")))
+            .unwrap();
+        let pos = image.right_top() + vec2(-40., 52.);
         frame(&ctx, &mut a, vec![Input::PointerMoved(pos)]);
         click(&ctx, &mut a, pos);
         assert!(matches!(&a.reverse.input,Some(reverse::Input::Item(q)) if q.id=="123"));

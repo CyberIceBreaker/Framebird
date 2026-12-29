@@ -74,7 +74,11 @@ pub fn primary(ui: &mut Ui, text: &str) -> Response {
                 }),
         )
         .fill(accent(ui))
-        .min_size(vec2(78., 32.))
+        .min_size(if text == "Search" {
+            vec2(80., 38.)
+        } else {
+            vec2(78., 32.)
+        })
         .corner_radius(3),
     )
 }
@@ -124,6 +128,23 @@ fn nav(ui: &mut Ui, name: &str, id: usize, current: &mut usize) {
                 }
             }
         }
+        2 => {
+            line(&[(0., 5.), (8., 1.), (16., 5.), (8., 9.), (0., 5.)]);
+            for y in [8., 11.] {
+                line(&[(0., y), (8., y + 4.), (16., y)])
+            }
+        }
+        6 => line(&[
+            (8., 0.),
+            (10., 6.),
+            (16., 8.),
+            (10., 10.),
+            (8., 16.),
+            (6., 10.),
+            (0., 8.),
+            (6., 6.),
+            (8., 0.),
+        ]),
         4 => line(&[
             (8., 0.),
             (10.5, 5.),
@@ -154,13 +175,17 @@ fn nav(ui: &mut Ui, name: &str, id: usize, current: &mut usize) {
             }
         }
     }
-    p.text(
-        r.left_center() + vec2(40., 0.),
-        Align2::LEFT_CENTER,
-        name,
-        FontId::proportional(14.),
-        fg,
-    );
+    if r.width() < 90. {
+        response.clone().on_hover_text(name);
+    } else {
+        p.text(
+            r.left_center() + vec2(40., 0.),
+            Align2::LEFT_CENTER,
+            name,
+            FontId::proportional(14.),
+            fg,
+        );
+    }
     if response.clicked() {
         *current = id
     }
@@ -222,7 +247,18 @@ impl App {
         ctx.set_visuals(v)
     }
     pub fn close_tab(&mut self, i: usize) {
-        self.tabs.remove(i);
+        let closed = self.tabs.remove(i);
+        if !closed.gallery_tab
+            && closed.reverse.is_none()
+            && !closed.has_browser()
+            && !closed.term.is_empty()
+            && closed.term.len() <= 2048
+            && closed.filter.text.len() <= 1024
+        {
+            self.closed_searches.truncate(7);
+            self.closed_searches
+                .push_front((closed.term, closed.filter));
+        }
         if self.tabs.is_empty() {
             self.media.clear_search_cache();
             self.tabs.push(Tab::default())
@@ -234,6 +270,8 @@ impl App {
     }
     pub fn menu(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
+        let mut reopen =
+            ui.input_mut(|i| i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::T));
         let mut new_tab = ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::T));
         let mut close = ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::W));
         let mut pick = None;
@@ -250,7 +288,8 @@ impl App {
         ui.menu_button("File",|ui|{
             new_tab|=ui.button("New tab     Ctrl+T").clicked();
             close|=ui.button("Close tab   Ctrl+W").clicked();
-            if close||new_tab{ui.close()}
+            reopen|=ui.add_enabled(!self.closed_searches.is_empty(),Button::new("Reopen search    Ctrl+Shift+T")).clicked();
+            if close||new_tab||reopen{ui.close()}
             if ui.button("Open download folder").clicked(){
                 if let Err(e)=std::fs::create_dir_all(&self.s.folder).and_then(|_|open::that(&self.s.folder)){self.status=e.to_string()}
                 ui.close();
@@ -309,7 +348,16 @@ impl App {
             self.close_tab(self.tab);
             self.view = 0
         }
-        if new_tab {
+        if reopen && let Some((query, filter)) = self.closed_searches.pop_front() {
+            self.tabs.push(Tab {
+                query,
+                filter,
+                ..Default::default()
+            });
+            self.tab = self.tabs.len() - 1;
+            self.view = 0;
+            self.search(&ctx, 1);
+        } else if new_tab {
             self.tabs.push(Tab::default());
             self.tab = self.tabs.len() - 1;
             self.focus_search = true
@@ -324,6 +372,22 @@ impl App {
     }
     pub fn sidebar(&mut self, ui: &mut Ui) {
         ui.spacing_mut().item_spacing.y = 4.;
+        if ui
+            .add_sized(
+                [ui.available_width(), 26.],
+                Button::new(if self.s.compact_nav {
+                    "»"
+                } else {
+                    "«   Collapse sidebar"
+                })
+                .frame(false),
+            )
+            .on_hover_text("Toggle sidebar")
+            .clicked()
+        {
+            self.s.compact_nav = !self.s.compact_nav;
+            self.dirty = true;
+        }
         for (i, name) in [
             (0, "Browse"),
             (6, "For You"),
@@ -332,6 +396,12 @@ impl App {
             (5, "Log"),
         ] {
             nav(ui, name, i, &mut self.view)
+        }
+        if self.s.compact_nav {
+            ui.separator();
+            nav(ui, "Manage sources", 2, &mut self.view);
+            nav(ui, "Settings", 3, &mut self.view);
+            return;
         }
         ui.add_space(5.);
         ui.separator();
@@ -348,7 +418,7 @@ impl App {
             TextEdit::singleline(&mut self.source_filter).hint_text("Find a source"),
         );
         ui.add_space(3.);
-        let height = (ui.available_height() - 76.).max(42.);
+        let height = (ui.available_height() - 86.).max(42.);
         ScrollArea::vertical()
             .id_salt("sources")
             .max_height(height)

@@ -1,11 +1,11 @@
-FRAMEBIRD 0.16.1  |  Windows x64
+FRAMEBIRD 0.17.0  |  Windows x64
 
 Extract the ZIP and run Framebird.exe. No installer is required.
 
 COMBINE SEARCH TAGS
 
-Type landscape, press Space, type sky and press Enter. Each completed tag
-becomes a bubble. Tab accepts a suggestion. Click a bubble to switch between
+Type hunter x hunter and press Tab to accept hunter_x_hunter. Space keeps
+the phrase editable. Enter submits the search. Click a bubble to switch between
 including and excluding it. Click x to remove it or press Backspace in an
 empty field to remove the last tag. Press Enter or Search to apply changes.
 Ctrl+L selects the entire query for replacement or editing. Use underscores
@@ -29,10 +29,14 @@ Missing previews are skipped. In a preview, click a palette color to match
 it or right-click to copy its hex value. Select matching images directly
 for downloads. Bulk page jobs cannot evaluate unloaded thumbnail colors.
 
-Use Like on a preview, save favorites or add interests in For You. The app
+Use Like on a preview, save searches or add interests in For You. The app
 ranks matches locally. Load picks runs up to three topic searches on
 enabled sources. The active tab's filters apply. Refresh picks rotates topics.
-Click an image to open a preview and use the normal browsing actions.
+Click a pick to open the viewer. Back returns to the same picks.
+
+Hover over a tile and click the heart to bookmark it. Select multiple tiles
+and choose to folder to group them. Favorites has separate Images and Saved
+searches tabs. Download images to keep offline copies.
 
 Open viewer from a preview. Scroll to zoom at the cursor, drag or hold
 Space and move the mouse to pan, double-click to fit. Rotate and Flip only
@@ -42,9 +46,9 @@ Left and right navigate the filmstrip (up to 48 neighbors on either side).
 Right-click a thumbnail to compare with it. Wipe enables a movable divider.
 F11 toggles fullscreen. Escape leaves fullscreen or closes the viewer.
 Slideshow advances every five seconds. New window opens a separate viewer.
-Use On top to keep a reference visible while working in another app.
+Open More and choose On top to keep a reference visible while working in another app.
 
-Use + Reference to keep up to 32 images in Board across viewer sessions
+Use More > + Reference to keep up to 32 images in Board across viewer sessions
 until Framebird exits. Click filmstrip thumbnails in Board to add them.
 Drag to arrange, scroll to zoom, right-click to remove. Layout files contain
 image addresses, not offline copies. Only load trusted boards. Expiring
@@ -60,6 +64,9 @@ and download folder carry over. The CLI is now framebird-cli.exe. The icon is em
 Framebird.exe and included as framebird.ico for custom shortcuts.
 
 BROWSING
+
+Drag tabs to reorder. Select several ratings to see them together.
+The window close button dismisses an open image before closing Framebird.
 
 Infinite scroll starts fetching within two rows of the bottom. Ready
 sources can advance while slower sites are still working. Each source

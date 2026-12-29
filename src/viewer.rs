@@ -352,12 +352,45 @@ pub struct Viewer {
     slide: Option<Instant>,
     status: String,
     pick: bool,
+    tags_open: bool,
     standalone: bool,
+}
+fn step_button(ui: &mut Ui, next: bool) -> bool {
+    let button = ui
+        .add_sized([32., 32.], Button::new(""))
+        .on_hover_text(if next {
+            "Next image  ·  Right arrow"
+        } else {
+            "Previous image  ·  Left arrow"
+        });
+    let c = button.rect.center();
+    let dx = if next { 3. } else { -3. };
+    ui.painter().add(Shape::line(
+        vec![c + vec2(-dx, -6.), c + vec2(dx, 0.), c + vec2(-dx, 6.)],
+        Stroke::new(2_f32, ui.visuals().text_color()),
+    ));
+    button.clicked()
+}
+
+pub fn download_button(ui: &mut Ui) -> Response {
+    let compact = ui.ctx().content_rect().width() < 900.;
+    let button = ui
+        .add(Button::new(if compact { "" } else { "      Download" }).min_size(vec2(32., 30.)))
+        .on_hover_text("Download");
+    let c = button.rect.left_center() + vec2(16., 0.);
+    let pen = Stroke::new(1.8_f32, ui.visuals().text_color());
+    ui.painter().arrow(c + vec2(0., -8.), vec2(0., 11.), pen);
+    ui.painter()
+        .line_segment([c + vec2(-7., 7.), c + vec2(7., 7.)], pen);
+    button
 }
 impl Viewer {
     pub fn open(&mut self, posts: &[Post], i: usize) {
+        self.open_refs(posts.iter(), i);
+    }
+    pub fn open_refs<'a>(&mut self, posts: impl Iterator<Item = &'a Post>, i: usize) {
         let start = i.saturating_sub(48);
-        self.items = posts[start..posts.len().min(i + 49)].to_vec();
+        self.items = posts.skip(start).take(i - start + 49).cloned().collect();
         self.at = i - start;
         self.active = true;
         self.transform = Transform::fit();
@@ -372,7 +405,7 @@ impl Viewer {
             self.slide = Some(Instant::now() + Duration::from_secs(5));
         }
     }
-    fn close(&mut self, ctx: &Context) {
+    pub(super) fn close(&mut self, ctx: &Context) {
         if self.standalone {
             ctx.send_viewport_cmd(ViewportCommand::Close);
         }
@@ -388,14 +421,24 @@ impl Viewer {
             ..Default::default()
         };
     }
-    pub fn show(&mut self, ui: &mut Ui, media: &mut media::Media, c: &Client) {
+    pub fn show(
+        &mut self,
+        ui: &mut Ui,
+        media: &mut media::Media,
+        c: &Client,
+        actions: impl FnOnce(&mut Ui, &Post),
+    ) {
         let ctx = ui.ctx().clone();
-        let key = |k| ctx.input(|i| i.key_pressed(k));
+        let menu_open = Popup::is_any_open(&ctx);
+        let key = |k| !menu_open && ctx.input(|i| i.key_pressed(k));
         let n = self.items.len();
         let mut exit = key(Key::Escape) && !self.full;
         let mut fullscreen = key(Key::F11) || self.full && key(Key::Escape);
         let mut next = key(Key::ArrowRight);
         let mut prev = key(Key::ArrowLeft);
+        if menu_open {
+            self.slide = None;
+        }
         if let Some(end) = self.slide {
             let wait = end.saturating_duration_since(Instant::now());
             ctx.request_repaint_after(wait);
@@ -404,46 +447,68 @@ impl Viewer {
         let p = &self.items[self.at];
         if !self.full {
             ui.horizontal_wrapped(|ui| {
-                exit |= ui.button("Close").clicked();
+                ui.spacing_mut().interact_size.y = 32.;
+                ui.spacing_mut().item_spacing.x = 6.;
+                let back = if self.standalone {
+                    primary(ui, "×  Close window")
+                } else {
+                    let response = primary(ui, "      Back");
+                    let c = response.rect.left_center() + vec2(18., 0.);
+                    let pen = Stroke::new(
+                        2_f32,
+                        if ui.visuals().dark_mode {
+                            Color32::BLACK
+                        } else {
+                            Color32::WHITE
+                        },
+                    );
+                    ui.painter().arrow(c + vec2(7., 0.), vec2(-14., 0.), pen);
+                    response
+                }
+                .on_hover_text("Close image  ·  Esc");
+                #[cfg(test)]
+                ctx.data_mut(|d| d.insert_temp(Id::new("viewer-back"), back.rect.center()));
+                exit |= back.clicked();
                 if n > 1 {
-                    prev |= ui.button("Previous").clicked();
-                    ui.label(format!("{} / {n}", self.at + 1));
-                    next |= ui.button("Next").clicked();
+                    ui.separator();
+                    prev |= step_button(ui, false);
+                    ui.strong(format!("{} / {n}", self.at + 1));
+                    next |= step_button(ui, true);
+                }
+                ui.separator();
+                if !self.canvas {
+                    actions(ui, p);
+                }
+                ui.separator();
+                fullscreen |= ui.button("⛶").on_hover_text("Fullscreen  ·  F11").clicked();
+                ui.menu_button("More…", |ui| {
+                    if ui.toggle_value(&mut self.top, "On top").changed() {
+                        ctx.send_viewport_cmd(ViewportCommand::WindowLevel(if self.top {
+                            WindowLevel::AlwaysOnTop
+                        } else {
+                            WindowLevel::Normal
+                        }));
+                    }
+                    if ui.button("New window").clicked() && spawn(p).is_err() {
+                        self.status = "Could not start reference window".into();
+                    }
+                    if ui.toggle_value(&mut self.canvas, "Board").changed() {
+                        self.slide = None;
+                    }
                     if ui
-                        .selectable_label(self.slide.is_some(), "Slideshow")
+                        .button("+ Reference")
+                        .on_hover_text("Add current image to board (up to 32)")
                         .clicked()
                     {
-                        self.slide = if self.slide.is_some() {
-                            None
-                        } else {
-                            Some(Instant::now() + Duration::from_secs(5))
-                        };
-                        ctx.request_repaint();
+                        self.board.add(p);
+                        self.status = format!("{} references", self.board.cards.len());
                     }
-                }
-                fullscreen |= ui.button("Fullscreen  F11").clicked();
-                if ui.toggle_value(&mut self.top, "On top").changed() {
-                    ctx.send_viewport_cmd(ViewportCommand::WindowLevel(if self.top {
-                        WindowLevel::AlwaysOnTop
-                    } else {
-                        WindowLevel::Normal
-                    }));
-                }
-                if ui.button("New window").clicked() && spawn(p).is_err() {
-                    self.status = "Could not start reference window".into();
-                }
-                if ui.toggle_value(&mut self.canvas, "Board").changed() {
-                    self.slide = None;
-                }
-                if ui
-                    .button("+ Reference")
-                    .on_hover_text("Add current image to board (up to 32)")
-                    .clicked()
-                {
-                    self.board.add(p);
-                    self.status = format!("{} references", self.board.cards.len());
-                }
+                    ui.separator();
+                    ui.weak("Wheel to zoom · Drag to pan");
+                    ui.weak("Double-click to fit · Esc to go back");
+                });
             });
+            ui.separator();
             ui.horizontal_wrapped(|ui|{
  if self.canvas{
  if ui.button("Save layout").clicked()&&self.board.save().is_err(){self.status="Could not save layout".into();}
@@ -451,18 +516,43 @@ impl Viewer {
  if ui.button("Clear board").clicked(){self.board=BoardView::default();}
  ui.weak("Drag to move · Scroll to zoom · Right-click to remove · Click filmstrip to add");
  }else{
+ if !p.tags.is_empty(){ui.toggle_value(&mut self.tags_open,"#  Tags");}
+ if n>1 && ui.selectable_label(self.slide.is_some(),if self.slide.is_some(){"Pause slideshow"}else{"▶  Slideshow"}).clicked(){
+ self.slide=if self.slide.is_some(){None}else{Some(Instant::now()+Duration::from_secs(5))}; ctx.request_repaint();
+ }
+ ui.separator();
  if ui.button("Fit").clicked(){self.transform=Transform::fit();}
- if ui.button("Rotate").clicked(){self.transform.turn=(self.transform.turn+1)%4;}
- ui.toggle_value(&mut self.transform.flip,"Flip");
+ if ui.button("↻  Rotate").clicked(){self.transform.turn=(self.transform.turn+1)%4;}
+ ui.toggle_value(&mut self.transform.flip,"↔  Flip");
  if ui.toggle_value(&mut self.pick,"Pick color").changed()&&self.pick{media.prepare_picker(p);}
  if n>1{
  if ui.toggle_value(&mut self.wipe,"Wipe").changed()&&self.compare.is_none(){self.compare=Some((self.at+1)%n);}
  if ui.selectable_label(self.compare.is_some(),"Compare").on_hover_text("Right-click any filmstrip image to compare").clicked(){self.compare=if self.compare.is_some(){None}else{Some((self.at+1)%n)};}
  }
  if self.compare.is_none(){self.player.controls(ui,c,p,&mut self.status);}
- ui.weak("Wheel zoom · Drag to pan · Double-click to fit");
+
  }
  });
+            if self.tags_open && !self.canvas {
+                ScrollArea::vertical()
+                    .max_height(106.)
+                    .id_salt("viewer-tags")
+                    .show(ui, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            for tag in p.tags.split_whitespace().take(512) {
+                                let (kind, color) =
+                                    workspace::category(p, tag, ui.visuals().dark_mode);
+                                if ui
+                                    .small_button(RichText::new(tag).color(color))
+                                    .on_hover_text(format!("{kind} · Click to copy"))
+                                    .clicked()
+                                {
+                                    ui.ctx().copy_text(tag.into());
+                                }
+                            }
+                        });
+                    });
+            }
             if !self.status.is_empty() {
                 ui.label(&self.status);
             }
@@ -661,8 +751,10 @@ struct Reference {
 impl egui_software_backend::App for Reference {
     fn ui(&mut self, ui: &mut Ui, _: &mut egui_software_backend::SoftwareBackend) {
         self.media.poll(ui.ctx());
-        CentralPanel::default()
-            .show_inside(ui, |ui| self.viewer.show(ui, &mut self.media, &self.client));
+        CentralPanel::default().show_inside(ui, |ui| {
+            self.viewer
+                .show(ui, &mut self.media, &self.client, |_, _| {})
+        });
     }
 }
 pub fn detached() -> Result<(), String> {
@@ -746,7 +838,7 @@ mod tests {
                     screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(850., 620.))),
                     ..Default::default()
                 },
-                |ui| viewer.show(ui, &mut media, &c),
+                |ui| viewer.show(ui, &mut media, &c, |_, _| {}),
             );
         }
         viewer.close(&ctx);

@@ -53,23 +53,30 @@ fn cursor(ctx: &Context, id: Id, query: &str, select: bool) {
     state.store(ctx, id);
 }
 
-fn bubble(ui: &mut Ui, word: &str, i: usize, limit: f32) -> Option<Action> {
+fn bubble(
+    ui: &mut Ui,
+    word: &str,
+    i: usize,
+    limit: f32,
+    suggestions: &suggest::Suggestions,
+) -> Option<Action> {
     let dark = ui.visuals().dark_mode;
+    let (kind, category) = suggestions.style(word, dark);
     let color = match (word.starts_with('-'), dark) {
         (true, true) => Color32::from_rgb(255, 163, 145),
         (true, false) => Color32::from_rgb(153, 52, 33),
-        (false, _) => accent(ui),
+        (false, _) => category,
     };
     let width = ui
         .painter()
         .layout_no_wrap(word.to_owned(), FontId::proportional(14.), color)
         .size()
         .x;
-    let (rect, r) = ui.allocate_exact_size(vec2((width + 39.).min(limit), 27.), Sense::click());
+    let (rect, r) = ui.allocate_exact_size(vec2((width + 39.).min(limit), 34.), Sense::click());
     let r = r
         .on_hover_cursor(CursorIcon::PointingHand)
         .on_hover_text(format!(
-            "{word}  ·  Click to toggle exclusion. × removes. Ctrl+L edits the full query."
+            "{kind}  ·  {word}  ·  Click to toggle exclusion. × removes. Ctrl+L edits the full query."
         ));
     let pen = ui.painter();
     pen.rect_filled(
@@ -131,8 +138,12 @@ pub fn field(
     } else if t.query == t.term {
         t.query.len()
     } else {
-        t.query.trim_end_matches(|c: char| !c.is_whitespace()).len()
+        t.query
+            .get(..t.chip_end)
+            .filter(|p| p.ends_with(' '))
+            .map_or(0, str::len)
     };
+    t.chip_end = cut;
     let (prefix, suffix) = t.query.split_at(cut);
     let mut draft = suffix.to_string();
     let mut action = None;
@@ -146,7 +157,7 @@ pub fn field(
             ui.menu_button(format!("+{hidden}"), |ui| {
                 ScrollArea::vertical().max_height(240.).show(ui, |ui| {
                     for (j, w) in prefix.split_whitespace().enumerate().skip(i) {
-                        if let Some(a) = bubble(ui, w, j, 230.) {
+                        if let Some(a) = bubble(ui, w, j, 230., suggestions) {
                             action = Some(a);
                             ui.close();
                         }
@@ -156,7 +167,7 @@ pub fn field(
             width -= ui.cursor().left() - x;
             break;
         }
-        if let Some(a) = bubble(ui, word, i, remaining.min(172.)) {
+        if let Some(a) = bubble(ui, word, i, remaining.min(172.), suggestions) {
             action = Some(a);
         }
         width -= ui.cursor().left() - x;
@@ -170,13 +181,16 @@ pub fn field(
             prefix.split_whitespace().count().saturating_sub(1),
         ));
     }
-    let edit = suggestions.edit(ui, &mut draft, tab, prefix, width.max(72.));
+    let results = (t.generation != 0 || !t.term.is_empty() || !t.posts.is_empty())
+        .then_some(t.posts.as_slice());
+    let (edit, completed) = suggestions.edit(ui, &mut draft, tab, prefix, width.max(72.), results);
     if focus {
         edit.request_focus();
     }
     if let Some(a) = action {
         let mut updated = prefix.to_string();
         change(&mut updated, a);
+        t.chip_end = updated.len();
         updated.push_str(&draft);
         t.query = updated;
         edit.request_focus();
@@ -186,7 +200,12 @@ pub fn field(
         if !next.is_empty() && !next.ends_with(char::is_whitespace) && !draft.is_empty() {
             next.push(' ');
         }
+        t.chip_end = next.len();
         next.push_str(&draft);
+        if completed {
+            t.chip_end = next.len();
+            t.plain = false;
+        }
         t.query = next;
     }
     if edit.lost_focus() || t.query.is_empty() {

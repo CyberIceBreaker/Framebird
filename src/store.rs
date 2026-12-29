@@ -52,6 +52,7 @@ pub struct Settings {
     pub size: u32,
     pub tile: f32,
     pub fill_tiles: bool,
+    pub compact_nav: bool,
     pub restore_tabs: bool,
     pub hover_zoom: bool,
     pub infinite_scroll: bool,
@@ -88,6 +89,7 @@ impl Default for Settings {
             size: 40,
             tile: 202.,
             fill_tiles: true,
+            compact_nav: false,
             restore_tabs: true,
             hover_zoom: true,
             infinite_scroll: true,
@@ -146,6 +148,10 @@ pub fn open_profile(base: &Path) -> Result<Connection> {
     db.busy_timeout(Duration::from_secs(4))?;
     db.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY, k TEXT NOT NULL,post TEXT NOT NULL,root TEXT NOT NULL,pattern TEXT NOT NULL,state TEXT NOT NULL,detail TEXT DEFAULT '', UNIQUE(k,root,pattern));
+CREATE TABLE IF NOT EXISTS image_favorites(id INTEGER PRIMARY KEY,k TEXT UNIQUE NOT NULL,post TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS image_folders(name TEXT PRIMARY KEY NOT NULL);
+CREATE TABLE IF NOT EXISTS image_members(folder TEXT NOT NULL,k TEXT NOT NULL,PRIMARY KEY(folder,k));
+CREATE INDEX IF NOT EXISTS image_member_key ON image_members(k);
 CREATE TABLE IF NOT EXISTS viewed(favorite TEXT,k TEXT,PRIMARY KEY(favorite,k));CREATE INDEX IF NOT EXISTS jobs_key ON jobs(k,state);CREATE INDEX IF NOT EXISTS jobs_state ON jobs(state,id);")?;
     Ok(db)
 }

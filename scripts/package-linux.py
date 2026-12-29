@@ -77,7 +77,7 @@ def package(bindir, runtime=None):
     archive = dist / (name + ".tar.gz")
     with tarfile.open(archive, "w:gz") as tar:
         for filename, data in files.items():
-            if re.search(rb"(?i)[a-z]:[\\/]Users[\\/]|/home/[^/]+/\.cargo/|github_pat_|gh[pousr]_[a-z0-9]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----", data):
+            if re.search(rb"(?i)[a-z]:[\\/]Users[\\/]|/home/[\w.-]+/|github_pat_|gh[pousr]_[a-z0-9]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----", data):
                 raise ValueError(f"Check sensitive data in {filename}")
             info = tarfile.TarInfo(name + "/" + filename)
             info.mode = 0o755 if filename in ("framebird", "framebird-cli", "AppRun") else 0o644
@@ -112,6 +112,9 @@ if __name__ == "__main__":
     if not args.bin_dir:
         os.environ.setdefault("CARGO_TARGET_DIR", str(ROOT / "target"))
         os.environ["RUSTFLAGS"] = os.environ.get("RUSTFLAGS", "") + f" --remap-path-prefix={Path.home()}=build --remap-path-prefix={ROOT}=project"
+        # QuickJS embeds __FILE__ in native assertions independently of rustc.
+        for flag in ("CFLAGS", "CXXFLAGS"):
+            os.environ[flag] = os.environ.get(flag, "") + f" -ffile-prefix-map={Path.home()}=build -ffile-prefix-map={ROOT}=project"
         for command in ("test", "build"):
             subprocess.run(["cargo", command, "--release", "--locked", "--target", TARGET], check=True)
         args.bin_dir = Path(os.environ["CARGO_TARGET_DIR"]) / TARGET / "release"

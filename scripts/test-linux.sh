@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 project="$PWD"
-name="Framebird-${1:-0.16.1}-Linux-x86_64"
+name="Framebird-${1:-0.17.0}-Linux-x86_64"
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 cd dist

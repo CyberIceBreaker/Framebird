@@ -81,6 +81,120 @@ fn choose(ui: &mut Ui, label: &str, target: &mut String, options: &[&str]) {
             }
         });
 }
+const RATINGS: [(&str, &str); 6] = [
+    ("safe", "Safe"),
+    ("general", "General"),
+    ("sensitive", "Sensitive"),
+    ("questionable", "Questionable"),
+    ("explicit", "Explicit"),
+    ("unrated", "Unrated"),
+];
+fn rating_label(value: &str) -> String {
+    let names: Vec<_> = RATINGS
+        .iter()
+        .filter(|(k, _)| value.split(',').any(|s| s == *k))
+        .map(|x| x.1)
+        .collect();
+    match names.len() {
+        0 => "All ratings".into(),
+        1 | 2 => names.join(" + "),
+        n => format!("{n} ratings"),
+    }
+}
+fn rating_options(ui: &mut Ui, value: &mut String) {
+    if ui
+        .selectable_label(value.is_empty(), "All ratings")
+        .clicked()
+    {
+        value.clear();
+    }
+    for (key, label) in RATINGS {
+        let mut checked = value.split(',').any(|s| s == key);
+        if ui.checkbox(&mut checked, label).clicked() {
+            *value = RATINGS
+                .iter()
+                .filter(|(k, _)| {
+                    if *k == key {
+                        checked
+                    } else {
+                        value.split(',').any(|s| s == *k)
+                    }
+                })
+                .map(|x| x.0)
+                .collect::<Vec<_>>()
+                .join(",");
+        }
+    }
+}
+fn related(
+    ui: &mut Ui,
+    posts: &[Post],
+    query: &mut String,
+    plain: &mut bool,
+    chip_end: &mut usize,
+    gallery: bool,
+    expanded: bool,
+) {
+    if posts.is_empty() || gallery {
+        return;
+    }
+    let mut seen = Vec::with_capacity(6);
+    let mut add = None;
+    for p in posts.iter().take(10) {
+        let tags = p
+            .character
+            .split_whitespace()
+            .take(2)
+            .chain(p.copyright.split_whitespace().take(1))
+            .chain(p.artist.split_whitespace().take(1))
+            .chain(p.meta_tags.split_whitespace().take(1))
+            .chain(p.tags.split_whitespace().take(4));
+        for tag in tags {
+            if tag.len() > 64
+                || tag.contains(':')
+                || query
+                    .split_whitespace()
+                    .any(|v| v.trim_start_matches('-') == tag)
+                || seen.contains(&tag)
+            {
+                continue;
+            }
+            let (kind, color) = workspace::category(p, tag, ui.visuals().dark_mode);
+            if !expanded && ui.available_width() < 155. {
+                break;
+            }
+            if seen.is_empty() {
+                ui.weak("Related tags");
+            }
+            let response = ui
+                .add(
+                    Button::new(RichText::new(tag).color(color))
+                        .fill(color.gamma_multiply(0.12))
+                        .corner_radius(6)
+                        .truncate(),
+                )
+                .on_hover_text(format!(
+                    "{kind} · {tag} · Click to add, right-click to exclude"
+                ));
+            if response.clicked() || response.secondary_clicked() {
+                add = Some((tag, response.secondary_clicked()));
+            }
+            seen.push(tag);
+            if seen.len() >= if expanded { 6 } else { 4 } {
+                break;
+            }
+        }
+        if !seen.is_empty() {
+            break;
+        }
+    }
+    if let Some((tag, exclude)) = add {
+        chips::combine(query, tag, exclude);
+        query.push(' ');
+        *plain = false;
+        *chip_end = query.len();
+    }
+}
 pub fn filter_bar(
     ui: &mut Ui,
     t: &mut Tab,
@@ -94,19 +208,32 @@ pub fn filter_bar(
     ui.horizontal(|ui| {
         ui.spacing_mut().interact_size.y = 26.;
         if t.generation != 0 {
-            ui.strong(format!("{} results", t.posts.len()))
-                .on_hover_text(format!("{} before local filters", t.raw.len()));
+            ui.strong(if t.posts.len() == 1 {
+                "1 result".into()
+            } else {
+                format!("{} results", t.posts.len())
+            })
+            .on_hover_text(format!("{} before local filters", t.raw.len()));
             if t.pending > 0 {
                 ui.spinner();
             }
             ui.separator();
         }
-        choose(
-            ui,
-            "All ratings",
-            &mut f.rating,
-            &["safe", "general", "sensitive", "questionable", "explicit"],
-        );
+        let label = rating_label(&f.rating);
+        if expanded {
+            ui.label(label);
+        } else {
+            ComboBox::from_id_salt("rating-union")
+                .selected_text(label)
+                .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+                .show_ui(ui, |ui| {
+                    ui.strong("Include ratings");
+                    rating_options(ui, &mut f.rating);
+                    if ui.button("Done").clicked() {
+                        ui.close();
+                    }
+                });
+        }
         if t.generation != 0 || expanded {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.menu_button("View", |ui| {
@@ -133,7 +260,12 @@ pub fn filter_bar(
         }
     });
     if expanded {
-        ui.horizontal_wrapped(|ui| {
+        Panel::right("advanced_filters").exact_size(222.).resizable(false).show_inside(ui,|ui|{
+        ScrollArea::vertical().id_salt("advanced_scroll").show(ui,|ui|{
+        ui.heading("Filters");ui.separator();ui.strong("Ratings");
+        rating_options(ui,&mut f.rating);
+        ui.separator(); ui.strong("Refine results");
+        ui.vertical(|ui| {
  let labels=["All artwork","AI tagged only","Hide AI tagged"];
  let mode=ComboBox::from_id_salt("ai").selected_text(labels[f.ai.min(2) as usize]).show_ui(ui,|ui|{
  for (i,label) in labels.iter().enumerate(){ui.selectable_value(&mut f.ai,i as u8,*label);}
@@ -144,11 +276,11 @@ pub fn filter_bar(
  if let Some(rgb)=&mut f.color{ui.color_edit_button_srgb(rgb);ui.add(Slider::new(&mut f.tolerance,0..=150).text("Tolerance"));}
  if f.sort==0&&ui.button("Shuffle").clicked(){f.seed=framebird::filter::shuffle_seed();}
  });
-        ui.horizontal_wrapped(|ui| {
+        ui.vertical(|ui| {
             ui.add(
                 TextEdit::singleline(&mut f.text)
-                    .desired_width((ui.available_width() - 120.).max(120.))
-                    .hint_text("sky -rain  score:>=10  width:1200..4000"),
+                    .desired_width(ui.available_width())
+                    .hint_text("sky -rain  score:>=10"),
             );
             choose(
                 ui,
@@ -159,7 +291,7 @@ pub fn filter_bar(
                 ],
             );
         });
-        ui.horizontal_wrapped(|ui| {
+        ui.vertical(|ui| {
             ui.add(
                 DragValue::new(&mut f.min_width)
                     .prefix("Width ≥ ")
@@ -177,6 +309,12 @@ pub fn filter_bar(
                     ..Default::default()
                 };
             }
+        });
+
+        ui.separator();related(ui,&t.posts,&mut t.query,&mut t.plain,&mut t.chip_end,t.gallery_tab,true);ui.separator();ui.strong("Auto-download");
+        ui.add(TextEdit::singleline(&mut t.auto_tags).desired_width(ui.available_width()).hint_text("Match any tag"));
+        ui.add_enabled(!t.auto_tags.trim().is_empty(),Checkbox::new(&mut t.auto_enabled,"Auto-download matches"));
+        });
         });
     } else if f.ai != 0
         || f.color.is_some()
@@ -215,6 +353,24 @@ pub fn filter_bar(
     }
     if original != t.filter {
         t.refresh(s, db)
+    }
+    if !expanded
+        && !s.compact_nav
+        && ui.available_height() > 330.
+        && !t.posts.is_empty()
+        && !t.gallery_tab
+    {
+        ui.horizontal(|ui| {
+            related(
+                ui,
+                &t.posts,
+                &mut t.query,
+                &mut t.plain,
+                &mut t.chip_end,
+                t.gallery_tab,
+                false,
+            )
+        });
     }
     resized
 }
@@ -306,7 +462,27 @@ impl App {
         });
     }
     pub fn favorites_panel(&mut self, ui: &mut Ui) {
-        ui.heading(format!("Favorites   /   {}", self.s.favorites.len()));
+        ui.horizontal_wrapped(|ui| {
+            ui.heading("Favorites");
+            ui.selectable_value(&mut self.library.searches, false, "Images");
+            ui.selectable_value(
+                &mut self.library.searches,
+                true,
+                format!("Saved searches ({})", self.s.favorites.len()),
+            );
+        });
+        ui.separator();
+        if !self.library.searches {
+            self.library.panel(
+                ui,
+                &self.db,
+                &mut self.media,
+                &mut self.viewer,
+                &self.tabs[self.tab].filter.rating,
+                &self.s,
+            );
+            return;
+        }
         ui.weak("Open a saved search to see unviewed posts. Marking a page viewed only affects that favorite.");
         ui.horizontal_wrapped(|ui| {
             let edit =
