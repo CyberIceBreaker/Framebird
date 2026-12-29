@@ -147,7 +147,14 @@ impl Filter {
     }
 
     pub fn accepts_rating(&self, p: &Post) -> bool {
-        self.rating.is_empty() || rating(&p.rating) == self.rating
+        self.rating.is_empty()
+            || self.rating.split(',').any(|selected| {
+                if selected == "unrated" {
+                    p.rating.is_empty() || p.rating == "unrated"
+                } else {
+                    !selected.is_empty() && selected == rating(&p.rating)
+                }
+            })
     }
     pub fn accepts(&self, p: &Post, s: &Settings, db: &Connection) -> bool {
         self.accepts_rating(p)

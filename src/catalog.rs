@@ -122,6 +122,9 @@ impl Board {
     }
 }
 pub fn supports_rating(board: &Board, rating: &str) -> bool {
+    if rating.contains(',') {
+        return rating.split(',').any(|r| supports_rating(board, r));
+    }
     if !rating.is_empty() && board.provider() == Provider::Gallery {
         return false;
     }
@@ -133,7 +136,11 @@ pub fn supports_rating(board: &Board, rating: &str) -> bool {
 }
 // Keep board-specific syntax out of the visible query and search history.
 pub fn query_for(board: &Board, term: &str, rating: &str) -> String {
+    // A combined selection is a union. Fetch one page and filter locally,
+    // preserving each provider's cursor and avoiding parallel duplicate searches.
     if rating.is_empty()
+        || rating.contains(',')
+        || rating == "unrated"
         || term.split_whitespace().any(|v| {
             v.trim_start_matches('-')
                 .to_ascii_lowercase()

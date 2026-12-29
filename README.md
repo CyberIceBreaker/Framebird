@@ -36,10 +36,11 @@ Find the Windows x64 ZIP on the [Releases page](https://github.com/CyberIceBreak
 2. **Try a search.** Press **Ctrl+L**, type `cat` and press **Enter**. Add a second tag if you want to narrow it down.
 
 3. **Compare images.** Hover to zoom, right-click to preview, then use **←** and **→** to move between results.
-4. **Save your picks.** Click tiles to select them, choose **Download selected**, and monitor the queue in **Downloads**.
+4. **Bookmark an image.** Hover and click the heart. Select several tiles and choose **to folder** to save them together. Revisit them in **Favorites → Images**.
+5. **Keep offline copies.** Click tiles to select them, choose **Download selected**, and monitor the queue in **Downloads**.
 
 > [!TIP]
-> Star a search to save it in **Favorites**. Open it there and use **Mark page viewed** followed by **Unviewed only** to catch up without reviewing the same page twice.
+> Star a search to save it in **Favorites → Saved searches**. Open it there and use **Mark page viewed** followed by **Unviewed only** to catch up without reviewing the same page twice.
 
 ## Visual tour
 
@@ -47,7 +48,7 @@ Find the Windows x64 ZIP on the [Releases page](https://github.com/CyberIceBreak
 
 ![For You with cats, cozy sweaters and pastel illustrations](docs/for-you.png)
 
-Add a few interests like `cat`, `sweater` and `blue_eyes`. **For You** uses them alongside your favorites and likes to sort suggestions on your device. Choose **Load picks** when you want to search your boards for more.
+Add a few interests like `cat`, `sweater` and `blue_eyes`. **For You** uses them alongside your saved searches and likes to sort suggestions on your device. Choose **Load picks** when you want to search your boards for more.
 
 ### Search by color across boards
 
@@ -82,7 +83,11 @@ Choose a provider before submitting the image. Matches open in another tab, keep
 
 ![Framebird viewer showing a girl at a sunlit desk with her sleeping cat with a filmstrip of results from both boards](docs/viewer.png)
 
-Right-click a result and choose **Open viewer**. Scroll to zoom around the pointer, drag to pan and press **F11** for fullscreen. Use the filmstrip or arrow keys to move through nearby results.
+Right-click a result and choose **Open viewer**. Scroll to zoom around the pointer, drag to pan and press **F11** for fullscreen. Use the filmstrip or arrow keys to move through nearby results. **Back** returns to browsing. The main window’s close button dismisses an open image first.
+
+![Viewer controls with Back, Favorite, Folders, Like and Download](docs/viewer-controls.png)
+
+**Favorite** saves a bookmark. **Like** helps shape your For You suggestions. Use **Folders** to organize an image without changing your recommendations.
 
 ### Compare two images side by side
 
@@ -92,11 +97,13 @@ Right-click a second thumbnail in the filmstrip to put the images side by side. 
 
 ### Combine tags
 
-Type `cat sweater -snow` and press **Enter**. Space separates tags and **Tab** accepts a suggestion. Click a tag bubble to switch between including and excluding it, or click **×** to remove it. Press **Enter** to apply your changes.
+Type `cat sweater -snow` and press **Enter**. Spaces stay editable until you submit the search or accept a suggestion. Click a tag bubble to switch between including and excluding it, or click **×** to remove it. Press **Enter** to apply your changes.
 
 In a preview, **Shift-click** a tag to add it to your current search. Right-click for exclusion options. Each board applies its own tag limits.
 
 ### From a broad search to a shortlist
+
+Drag tabs to reorder them. Choose multiple ratings to see them together. Tags are color-coded by category, including characters, series and artists.
 
 The **search field** sends tags to enabled sources. The **Filters** panel narrows the returned posts locally. This makes it possible to apply the same size and format rules across sites with different search syntax.
 
@@ -108,7 +115,7 @@ The **search field** sends tags to enabled sources. The **Filters** panel narrow
 | Compare the largest available copies | Sort by **Largest**. Posts with identical MD5 hashes share a tile when the source provides a hash. |
 | Avoid repeat downloads | Enable **Hide saved** to check the desktop download history. |
 
-Tag suggestions run locally. Press **Tab** to complete the current tag or **Esc** to dismiss suggestions. Missing tags, ratings, and dimensions can affect filtering.
+Click the empty search field on a new tab for popular tags from recent Safe or General posts on an enabled source. After a search, click beside the bubbles for related tags from that tab. Type `hunter x hunter` and press **Tab** to accept `hunter_x_hunter`. Press **Esc** to dismiss suggestions. Missing tags, ratings, and dimensions can affect filtering.
 
 ## Reverse search
 
@@ -225,7 +232,7 @@ cargo build --release --locked
 .\target\release\framebird.exe
 ```
 
-To create the portable build, run `.\scripts\package.ps1`. The [packaging script](scripts/package.ps1) checks formatting, runs Clippy and tests, then writes `dist\Framebird-0.16.1-Windows-x64.zip`.
+To create the portable build, run `.\scripts\package.ps1`. The [packaging script](scripts/package.ps1) checks formatting, runs Clippy and tests, then writes `dist\Framebird-0.17.0-Windows-x64.zip`.
 
 ### Command line
 

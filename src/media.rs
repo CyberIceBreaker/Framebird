@@ -28,7 +28,7 @@ pub fn scaled(bytes: Vec<u8>, size: u32) -> Result<image::DynamicImage> {
     Ok(img)
 }
 pub fn decode(bytes: Vec<u8>, size: u32) -> Result<ColorImage> {
-    let img = scaled(bytes, size)?.to_rgba8();
+    let img = scaled(bytes, size)?.into_rgba8();
     Ok(ColorImage::from_rgba_unmultiplied(
         [img.width() as _, img.height() as _],
         &img,
@@ -43,7 +43,17 @@ pub fn candidates(p: &Post, big: bool) -> Vec<String> {
     };
     let mut list = [p.thumb.as_str(), p.sample.as_str(), full];
     if big {
-        list.reverse()
+        list.reverse();
+        // Viewer textures are capped at 1400 pixels. Avoid fetching a
+        // multi-megapixel original when the board offers a separate sample.
+        if !p.sample.is_empty()
+            && p.sample != p.thumb
+            && [&p.width, &p.height]
+                .iter()
+                .any(|side| side.parse::<u32>().unwrap_or_default() > 2400)
+        {
+            list.swap(0, 1);
+        }
     }
     for u in list {
         if !u.is_empty() && !urls.iter().any(|x| x == u) {
@@ -100,7 +110,7 @@ fn fetch(c: &Client, urls: &[String], link: &str, size: u32) -> Result<ColorImag
 type Request = (String, Vec<String>, String, u32);
 pub struct Media {
     palettes: HashMap<String, Vec<[u8; 3]>>,
-    sample: Option<(String, ColorImage)>,
+    sample: Option<(String, std::sync::Arc<ColorImage>)>,
     tx: Sender<Request>,
     queued: Receiver<Request>,
     preview: Sender<Request>,
@@ -111,7 +121,10 @@ pub struct Media {
 }
 impl Media {
     pub fn new(c: Client, ctx: Context) -> Self {
-        Self::with_workers(c, ctx, 4)
+        // Keep one separate large-image worker. Additional thumbnail workers
+        // only help when the host can decode several images concurrently.
+        let threads = std::thread::available_parallelism().map_or(4, usize::from);
+        Self::with_workers(c, ctx, if threads >= 8 { 6 } else { 4 })
     }
     fn with_workers(c: Client, ctx: Context, workers: usize) -> Self {
         let (tx, jobs) = bounded::<Request>(12);
@@ -180,7 +193,7 @@ impl Media {
         self.sample
             .as_ref()
             .filter(|(k, _)| k == &Self::key(p, 1400))
-            .map(|(_, v)| v)
+            .map(|(_, v)| v.as_ref())
     }
     pub fn texture(&mut self, p: &Post, big: bool) -> Option<TextureHandle> {
         let k = Self::key(p, if big { 1400 } else { 256 });
@@ -190,7 +203,10 @@ impl Media {
             return result.as_ref().ok().cloned();
         }
         self.request(p, big, k);
-        None
+        if big { self.cached_thumb(p) } else { None }
+    }
+    fn cached_thumb(&self, p: &Post) -> Option<TextureHandle> {
+        self.cache.get(&Self::key(p, 256))?.1.as_ref().ok().cloned()
     }
     fn request(&mut self, p: &Post, big: bool, k: String) {
         if self.pending.contains(&k) {
@@ -235,6 +251,7 @@ impl Media {
             if r.is_err() && !k.starts_with("zoom/") {
                 failures += 1
             }
+            let r = r.map(std::sync::Arc::new);
             if let Ok(img) = &r {
                 self.palettes
                     .insert(k.clone(), crate::discovery::palette(img));
@@ -243,7 +260,7 @@ impl Media {
                 }
             }
             let tex = r
-                .map(|img| ctx.load_texture("post", img, TextureOptions::LINEAR))
+                .map(|img| ctx.load_texture("post", ImageData::Color(img), TextureOptions::LINEAR))
                 .map_err(|e| e.to_string());
             self.cache.insert(k, (self.clock, tex));
         }
@@ -312,6 +329,11 @@ impl Media {
             p.site, p.id, p.thumb, p.sample, p.url
         );
         self.clock += 1;
+        let fallback = if big && !self.cache.contains_key(&k) {
+            self.cached_thumb(p)
+        } else {
+            None
+        };
         let mut msg = "Loading...";
         if p.thumb.is_empty() && p.sample.is_empty() && p.url.is_empty() {
             msg = "No thumbnail"
@@ -343,6 +365,16 @@ impl Media {
                 .is_ok()
         {
             self.pending.insert(k);
+        }
+        if let Some(t) = fallback {
+            let scale = rect.size() / t.size_vec2();
+            ui.painter().image(
+                t.id(),
+                Rect::from_center_size(rect.center(), t.size_vec2() * scale.x.min(scale.y)),
+                Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
+                Color32::WHITE,
+            );
+            return;
         }
         ui.painter().text(
             rect.center(),
@@ -385,7 +417,7 @@ mod tests {
                     });
                 }
             });
-            for workers in [3, 4, 3, 4, 3, 4] {
+            for workers in [4, 6, 4, 6, 4, 6] {
                 let m = Media::with_workers(
                     Client::builder()
                         .no_proxy()
@@ -409,6 +441,27 @@ mod tests {
                 println!("{workers} workers: {} ms", start.elapsed().as_millis());
             }
         });
+    }
+    #[test]
+    fn preview_uses_cached_thumbnail_while_loading() {
+        let ctx = Context::default();
+        let mut m = Media::new(Client::new(), ctx.clone());
+        let p = Post::default();
+        let thumb = ctx.load_texture(
+            "thumb",
+            ColorImage::filled([4, 4], Color32::RED),
+            TextureOptions::LINEAR,
+        );
+        m.cache.insert(Media::key(&p, 256), (0, Ok(thumb.clone())));
+        assert_eq!(m.texture(&p, true).unwrap().id(), thumb.id());
+        assert!(m.pending.contains(&Media::key(&p, 1400)));
+        let full = ctx.load_texture(
+            "full",
+            ColorImage::filled([8, 8], Color32::BLUE),
+            TextureOptions::LINEAR,
+        );
+        m.cache.insert(Media::key(&p, 1400), (1, Ok(full.clone())));
+        assert_eq!(m.texture(&p, true).unwrap().id(), full.id());
     }
     #[test]
     fn cleared_cache_ignores_late_results() {
@@ -525,6 +578,9 @@ mod tests {
         };
         assert_eq!(candidates(&p, false), ["thumb", "medium", "original"]);
         assert_eq!(candidates(&p, true), ["original", "medium", "thumb"]);
+        p.width = "4000".into();
+        assert_eq!(candidates(&p, true), ["medium", "original", "thumb"]);
+        assert_eq!(p.url, "original");
         p.ext = "webm".into();
         p.sample = p.thumb.clone();
         assert_eq!(candidates(&p, true), ["thumb"]);

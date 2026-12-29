@@ -217,16 +217,152 @@ impl App {
 }
 pub fn category(p: &Post, tag: &str, dark: bool) -> (&'static str, Color32) {
     let has = |s: &str| s.split_whitespace().any(|v| v.eq_ignore_ascii_case(tag));
-    let (name, light, night) = if has(&p.artist) {
-        ("Artist", [165, 40, 48], [255, 145, 141])
+    let kind = if has(&p.artist) {
+        "Artist"
     } else if has(&p.character) {
-        ("Character", [20, 103, 58], [125, 222, 167])
+        "Character"
     } else if has(&p.copyright) {
-        ("Series", [106, 55, 153], [207, 171, 255])
+        "Series"
     } else if has(&p.meta_tags) {
-        ("Metadata", [147, 73, 7], [255, 191, 104])
+        "Metadata"
     } else {
-        ("Tag", [28, 91, 145], [138, 201, 246])
+        common_kind(tag)
+    };
+    tag_color(kind, dark)
+}
+// Ranked tag names from Danbooru /tags.json, search[order]=count,
+// search[category]=1,3,4,5. Lookups never send the user's tags to another board.
+fn indexed_kind(word: &str) -> Option<&'static str> {
+    static INDEX: std::sync::LazyLock<[Vec<&'static str>; 4]> = std::sync::LazyLock::new(|| {
+        [
+            include_str!("../assets/kinds4.txt"),
+            include_str!("../assets/kinds3.txt"),
+            include_str!("../assets/kinds1.txt"),
+            include_str!("../assets/kinds5.txt"),
+        ]
+        .map(|s| s.lines().collect())
+    });
+    INDEX
+        .iter()
+        .zip(["Character", "Series", "Artist", "Metadata"])
+        .find_map(|(tags, kind)| tags.binary_search(&word).is_ok().then_some(kind))
+}
+pub fn common_kind(word: &str) -> &'static str {
+    match word {
+        "ai_generated" | "ai_assisted" | "ai-generated" => "AI",
+        "highres" | "absurdres" | "lowres" | "translated" | "animated" | "commentary_request" => {
+            "Metadata"
+        }
+        "hatsune_miku" | "hakurei_reimu" | "millie_parfait" | "kagamine_rin"
+        | "kirisame_marisa" => "Character",
+        "vocaloid" | "touhou" | "genshin_impact" | "nijisanji" | "kantai_collection"
+        | "blue_archive" | "honkai:_star_rail" => "Series",
+        "wlop" | "umishima_senbon" => "Artist",
+        _ => indexed_kind(word).unwrap_or_else(|| {
+            if word.ends_with("_hair")
+                || word.ends_with("_eyes")
+                || word.ends_with("_ears")
+                || matches!(
+                    word,
+                    "ponytail" | "twintails" | "bangs" | "braid" | "freckles"
+                )
+            {
+                "Appearance"
+            } else if [
+                "_dress", "_shirt", "_skirt", "_sweater", "_jacket", "_hoodie", "_hat", "_ribbon",
+            ]
+            .iter()
+            .any(|suffix| word.ends_with(suffix))
+                || matches!(
+                    word,
+                    "sweater"
+                        | "hoodie"
+                        | "dress"
+                        | "kimono"
+                        | "school_uniform"
+                        | "gloves"
+                        | "scarf"
+                        | "hat"
+                        | "boots"
+                        | "jacket"
+                        | "skirt"
+                        | "ribbon"
+                )
+            {
+                "Clothing"
+            } else if word.ends_with("_background")
+                || matches!(
+                    word,
+                    "indoors"
+                        | "outdoors"
+                        | "mountain"
+                        | "forest"
+                        | "night"
+                        | "sunset"
+                        | "clouds"
+                        | "rain"
+                        | "snow"
+                        | "beach"
+                        | "ocean"
+                        | "city"
+                        | "landscape"
+                        | "scenery"
+                        | "day"
+                        | "water"
+                        | "tree"
+                        | "grass"
+                        | "flower"
+                        | "flowers"
+                )
+            {
+                "Setting"
+            } else if matches!(
+                word,
+                "smile"
+                    | "blush"
+                    | "grin"
+                    | "closed_eyes"
+                    | "open_mouth"
+                    | "looking_at_viewer"
+                    | "wink"
+                    | "laughing"
+                    | "crying"
+                    | "frown"
+            ) {
+                "Expression"
+            } else if matches!(
+                word,
+                "cat"
+                    | "dog"
+                    | "animal"
+                    | "bird"
+                    | "rabbit"
+                    | "fox"
+                    | "wolf"
+                    | "kitten"
+                    | "dragon"
+                    | "butterfly"
+            ) {
+                "Animal"
+            } else {
+                "Tag"
+            }
+        }),
+    }
+}
+pub fn tag_color(kind: &str, dark: bool) -> (&'static str, Color32) {
+    let (name, light, night) = match kind {
+        "Appearance" => ("Appearance", [18, 112, 117], [97, 224, 219]),
+        "Expression" => ("Expression", [159, 64, 100], [255, 169, 199]),
+        "Clothing" => ("Clothing", [92, 75, 172], [174, 176, 255]),
+        "Setting" => ("Setting", [84, 116, 25], [193, 221, 125]),
+        "Animal" => ("Animal", [155, 72, 23], [255, 178, 122]),
+        "Artist" => ("Artist", [165, 40, 48], [255, 145, 141]),
+        "Character" => ("Character", [20, 103, 58], [125, 222, 167]),
+        "Series" => ("Series", [106, 55, 153], [207, 171, 255]),
+        "Metadata" => ("Metadata", [147, 73, 7], [255, 191, 104]),
+        "AI" => ("AI", [150, 45, 108], [255, 160, 210]),
+        _ => ("Tag", [28, 91, 145], [138, 201, 246]),
     };
     let [r, g, b] = if dark { night } else { light };
     (name, Color32::from_rgb(r, g, b))
@@ -417,6 +553,28 @@ mod tests {
         let s = config(&open_profile(dir.path()).unwrap()).unwrap();
         assert_eq!(s.groups["sky"], "Scenes");
         assert!(s.watches.contains("sky"));
+    }
+    #[test]
+    fn bundled_categories_are_sorted_and_respect_provider_labels() {
+        for (list, kind) in [
+            (include_str!("../assets/kinds1.txt"), "Artist"),
+            (include_str!("../assets/kinds3.txt"), "Series"),
+            (include_str!("../assets/kinds4.txt"), "Character"),
+            (include_str!("../assets/kinds5.txt"), "Metadata"),
+        ] {
+            let mut prev = "";
+            assert!(list.lines().count() > 900);
+            for tag in list.lines() {
+                assert!(prev < tag);
+                prev = tag;
+            }
+            assert_eq!(indexed_kind(prev), Some(kind));
+        }
+        let p = Post {
+            artist: "hatsune_miku".into(),
+            ..Default::default()
+        };
+        assert_eq!(category(&p, "hatsune_miku", true).0, "Artist");
     }
     #[test]
     fn source_links_and_tag_categories() {

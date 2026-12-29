@@ -36,7 +36,7 @@ impl Drop for Apartment {
     }
 }
 
-fn parent() -> Option<HWND> {
+pub(super) fn parent() -> Option<HWND> {
     unsafe extern "system" fn find(hwnd: HWND, param: LPARAM) -> BOOL {
         let mut title = [0u16; 32];
         let n = unsafe { GetWindowTextW(hwnd, &mut title) };

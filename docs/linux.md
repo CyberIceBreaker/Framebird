@@ -1,15 +1,15 @@
-# Framebird 0.16.1 · Linux desktop preview
+# Framebird 0.17.0 · Linux desktop preview
 
-This build targets **x86-64 Linux with glibc 2.35 or newer**, such as Ubuntu 22.04 or newer and Debian 12 or newer. Use a graphical X11 or Wayland session with desktop keyboard libraries, system CA certificates and a file chooser portal. Alpine/musl and ARM are not targeted. This preview was cross-compiled. Ubuntu 24.04 under WSL 2 was used for startup testing. Native Linux desktop testing is pending. On WSLg, use the AppImage or AppRun launcher to select X11 when the default Wayland connection is unstable.
+This build targets **x86-64 Linux with glibc 2.35 or newer**, such as Ubuntu 22.04 or newer and Debian 12 or newer. Use a graphical X11 or Wayland session with desktop keyboard libraries, system CA certificates and a file chooser portal. Alpine/musl and ARM are not targeted. The preview was tested on Ubuntu 24.04 under WSL 2 with X11 and nested Wayland. Native Linux desktop testing is pending. On WSLg, use the AppImage or AppRun launcher to select X11 when the default Wayland connection is unstable.
 
 ## Run the AppImage
 
 Save the AppImage and matching checksum in one folder, open a terminal there and run as your normal user.
 
 ```sh
-sha256sum -c Framebird-0.16.1-Linux-x86_64.AppImage.sha256
-chmod +x Framebird-0.16.1-Linux-x86_64.AppImage
-./Framebird-0.16.1-Linux-x86_64.AppImage
+sha256sum -c Framebird-0.17.0-Linux-x86_64.AppImage.sha256
+chmod +x Framebird-0.17.0-Linux-x86_64.AppImage
+./Framebird-0.17.0-Linux-x86_64.AppImage
 ```
 
 If FUSE is unavailable, try adding `--appimage-extract-and-run` or use the archive below.
@@ -17,9 +17,9 @@ If FUSE is unavailable, try adding `--appimage-extract-and-run` or use the archi
 ## Run the portable archive
 
 ```sh
-sha256sum -c Framebird-0.16.1-Linux-x86_64.tar.gz.sha256
-tar -xzf Framebird-0.16.1-Linux-x86_64.tar.gz
-cd Framebird-0.16.1-Linux-x86_64
+sha256sum -c Framebird-0.17.0-Linux-x86_64.tar.gz.sha256
+tar -xzf Framebird-0.17.0-Linux-x86_64.tar.gz
+cd Framebird-0.17.0-Linux-x86_64
 ./AppRun
 ```
 
@@ -29,9 +29,10 @@ The folder also includes a command-line client. For example, run
 ## First search
 
 1. Select Safebooru and Konachan in the sidebar. Choose **Safe** and type `landscape no_humans sky`. Each board controls its own ratings.
-2. Press Space to complete a tag or Tab to accept a suggestion. Click a bubble to toggle exclusion. Press Enter to search.
-3. Right-click an image to preview it. Choose **Open viewer** and use the filmstrip. Use **F11** for fullscreen.
-4. Pick a download directory in Settings and select **Download selected** to save your picks.
+2. Type a phrase such as `hunter x hunter` and press Tab to accept `hunter_x_hunter`. Space keeps the phrase editable. Click a bubble to toggle exclusion. Press Enter to search.
+3. Right-click an image to preview it. Choose **Open viewer** and use the filmstrip. Use **F11** for fullscreen and **Back** or **Esc** to return. The window close button dismisses an open viewer or preview first.
+4. Hover over a thumbnail to save it with the heart. Select multiple images and choose **to folder** to group them. Use **Like** to personalize For You. Favorites store bookmarks, so download files you want offline.
+5. Pick a download directory in Settings and select **Download selected** to save your picks.
 
 ## Memory checks
 
@@ -50,6 +51,6 @@ Run `cargo test --release --locked --bin framebird linux_thumbnail_churn -- --ig
 
 Install current stable Rust, a C compiler, make, pkg-config and Python 3.10+. Use `cargo test --locked --release` and `cargo build --locked --release` for a native build. Run `./target/release/framebird` from a graphical session.
 
-`python3 scripts/package-linux.py` runs the tests and produces a portable archive under `dist/`. To also build an AppImage, install squashfs-tools and pass `--runtime /path/to/runtime-x86_64` with the [AppImage type 2 runtime](https://github.com/AppImage/type2-runtime/releases/tag/continuous). Its checksum is pinned in the script. The continuous upstream build can change, so verify any replacement before updating the pin. Native builds can require a newer glibc than the cross-compiled preview.
+`python3 scripts/package-linux.py` runs the tests and produces a portable archive under `dist/`. To also build an AppImage, install squashfs-tools and pass `--runtime /path/to/runtime-x86_64` with the [AppImage type 2 runtime](https://github.com/AppImage/type2-runtime/releases/tag/continuous). Its checksum is pinned in the script. The continuous upstream build can change, so verify any replacement before updating the pin. Check the required glibc version when building on newer distributions.
 
 The AppImage uses the [AppImage type 2 runtime](https://github.com/AppImage/type2-runtime/tree/fedfad51acc2860b2916a1eef32ba4a500ff31ef). See LICENSE, NOTICE and THIRD-PARTY.txt in the package for Framebird and dependency credits.
